@@ -7,6 +7,9 @@ export const GROQ_DEFAULT_MODEL = 'openai/gpt-oss-20b'
 export const WORKER_AI_TIMEOUT_MS = 8000
 export const CLIENT_AI_TIMEOUT_MS = 10000
 export const SCHEMA_VERSION = 1
+export const PROJECT_ENVELOPE_VERSION = 1
+export const MAX_TEXT_CHARS = MAX_SOURCE_CHARS + 600
+export const MAX_RECORDS = 1000
 
 export const SAMPLE_REQUESTS = [
   {

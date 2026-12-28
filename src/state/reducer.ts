@@ -4,6 +4,8 @@ import type {
   AgreementVersion,
   Decision,
   DeliveryAttempt,
+  DeliveryDraft,
+  Drafts,
   Edit,
   ManualReply,
   Point,
@@ -13,7 +15,10 @@ import type {
 } from '../core/types.ts'
 import { projectSession } from '../core/project.ts'
 import { analyzeRequest, createDefaultDeps, createSessionFromResult, verifyEditProposal } from '../core/verify.ts'
-import { selectCurrentSource } from './selectors.ts'
+import { selectCurrentSource, selectVersionChecks, scopeBasis } from './selectors.ts'
+import { applyAnswer, reopenAnswer, type AnswerRequest } from '../core/answers.ts'
+import { pointFromSelection } from '../core/evidence.ts'
+import { validateSafeExternalUrl } from '../io/portable.ts'
 
 export interface AppState {
   draftInput: string
@@ -67,6 +72,19 @@ export type AppAction =
   | { type: 'ACKNOWLEDGE_SNAPSHOT'; versionId: string }
   | { type: 'ADD_DELIVERY_ATTEMPT'; attempt: Omit<DeliveryAttempt, 'id' | 'attemptNumber' | 'createdAt'> }
   | { type: 'IMPORT_REVIEW'; session: Session }
+  | { type: 'LOAD_PROJECT'; session: Session; draftInput: string }
+  | { type: 'APPLY_ANSWER'; request: AnswerRequest; token: string }
+  | { type: 'REOPEN_ANSWER'; applicationId: string }
+  | { type: 'RECEIVE_REPLY'; sessionId: string; roomId: string; decisionId: string; question: string; text: string }
+  | { type: 'RECORD_PROPOSAL_RESPONSE'; sessionId: string; versionId: string; roomId: string; decision: 'agrees' | 'changes'; reason: string; respondedAt: string }
+  | { type: 'ADD_SELECTED_POINT'; sourceId: string; start: number; end: number; kind: Point['kind']; owner: Point['owner'] }
+  | { type: 'MARK_BACKGROUND'; start: number }
+  | { type: 'UNMARK_BACKGROUND'; start: number }
+  | { type: 'SET_BRIEF_DRAFT'; text: string }
+  | { type: 'RESET_BRIEF_DRAFT' }
+  | { type: 'SET_AGREEMENT_DRAFT'; key: string; terms: Partial<AgreementTerms> }
+  | { type: 'SET_DELIVERY_DRAFT'; versionId: string; draft: DeliveryDraft }
+  | { type: 'SET_REPLY_DRAFT'; decisionId: string; text: string }
   | { type: 'IMPORT_AGREEMENT'; agreement: AgreementVersion }
   | { type: 'SET_AI_SUGGESTIONS'; sessionId: string; sourceRevision: number; editRevision: number; suggestions: AppState['aiSuggestions'] }
   | { type: 'DISMISS_AI_SUGGESTION'; id: string }
@@ -78,6 +96,11 @@ function pushUndo(stack: Session[], current: Session | null): Session[] {
   if (!current) return stack
   const clone: Session = structuredClone(current)
   return [...stack.slice(-(MAX_UNDO_ENTRIES - 1)), clone]
+}
+
+function withDrafts(state: AppState, patch: (drafts: Drafts) => Drafts): AppState {
+  if (!state.session) return state
+  return { ...state, session: { ...state.session, drafts: patch(state.session.drafts ?? {}) } }
 }
 
 export function appReducer(state: AppState, action: AppAction): AppState {
@@ -108,6 +131,11 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       const result = analyzeRequest(action.text, action.origin ?? 'pasted', nextRev, deps)
       const fresh = createSessionFromResult(result, deps)
       if (state.session) {
+        fresh.id = state.session.id
+        fresh.editRevision = state.session.editRevision + 1
+        fresh.manualReplies = state.session.manualReplies
+        fresh.proposalResponses = state.session.proposalResponses
+        fresh.drafts = state.session.drafts
         fresh.sources = [...state.session.sources, result.source]
         fresh.privateNotes = state.session.privateNotes
         fresh.agreementVersions = state.session.agreementVersions
@@ -298,7 +326,25 @@ export function appReducer(state: AppState, action: AppAction): AppState {
 
     case 'UNDO': {
       if (state.undoStack.length === 0) return state
-      const previous = state.undoStack[state.undoStack.length - 1] as Session
+      const snapshot = state.undoStack[state.undoStack.length - 1] as Session
+      const current = state.session
+      const previous: Session = current
+        ? {
+            ...snapshot,
+            editRevision: current.editRevision + 1,
+            drafts: current.drafts,
+            proposalResponses: current.proposalResponses,
+            manualReplies: current.manualReplies,
+            sources: [
+              ...snapshot.sources,
+              ...current.sources.filter((s) => s.origin === 'manualReply' && !snapshot.sources.some((o) => o.id === s.id)),
+            ],
+            decisions: snapshot.decisions.map((d) => ({
+              ...d,
+              responseIds: current.decisions.find((c) => c.id === d.id)?.responseIds ?? d.responseIds,
+            })),
+          }
+        : snapshot
       return {
         ...state,
         session: previous,
@@ -406,38 +452,135 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       }
     }
 
-    case 'REVIEW_REPLY': {
-      if (!state.session) return state
+    case 'REVIEW_REPLY':
+    case 'RECEIVE_REPLY': {
+      const session = state.session
+      if (!session) return state
+      const received = action.type === 'RECEIVE_REPLY'
+      if (received) {
+        const duplicate = session.manualReplies.some(
+          (r) => r.roomId === action.roomId && r.decisionId === action.decisionId,
+        )
+        if (session.id !== action.sessionId || duplicate) return state
+      }
+      const decision = session.decisions.find((d) => d.id === action.decisionId)
+      if (!decision) return state
       const replySource = {
         id: deps.createId('src'),
-        revision: state.session.sourceRevision + 1,
+        revision: session.sourceRevision + 1,
         origin: 'manualReply' as const,
-        raw: action.replyText,
+        raw: received ? action.text : action.replyText,
         createdAt: deps.now(),
       }
       const reply: ManualReply = {
         id: deps.createId('rep'),
-        decisionId: action.decisionId,
+        decisionId: decision.id,
         sourceId: replySource.id,
-        text: action.replyText,
-        prediction: action.prediction,
-        comparison: action.comparison,
-        origin: 'Entered by reviewer',
+        text: replySource.raw,
+        prediction: received ? '' : action.prediction,
+        comparison: received ? 'still_open' : action.comparison,
+        origin: received ? 'Received by link' : 'Entered by reviewer',
         createdAt: deps.now(),
+        question: received ? action.question : (session.questionOverrides[decision.id] ?? decision.prompt),
+        ...(received ? { roomId: action.roomId } : {}),
       }
+      return {
+        ...state,
+        undoStack: received ? state.undoStack : pushUndo(state.undoStack, session),
+        session: {
+          ...session,
+          sources: [...session.sources, replySource],
+          manualReplies: [...session.manualReplies, reply],
+          decisions: session.decisions.map((d) =>
+            d.id === decision.id ? { ...d, responseIds: [...d.responseIds, reply.id] } : d,
+          ),
+        },
+      }
+    }
+
+    case 'APPLY_ANSWER': {
+      if (!state.session) return state
+      const next = applyAnswer(state.session, action.request, action.token, deps)
+      return next === state.session
+        ? state
+        : { ...state, session: next, undoStack: pushUndo(state.undoStack, state.session) }
+    }
+
+    case 'REOPEN_ANSWER': {
+      if (!state.session) return state
+      const next = reopenAnswer(state.session, action.applicationId)
+      return next === state.session
+        ? state
+        : { ...state, session: next, undoStack: pushUndo(state.undoStack, state.session) }
+    }
+
+    case 'RECORD_PROPOSAL_RESPONSE': {
+      const session = state.session
+      if (session?.id !== action.sessionId) return state
+      if (!session.agreementVersions.some((v) => v.id === action.versionId)) return state
+      if (session.proposalResponses?.some((r) => r.versionId === action.versionId)) return state
+      if (action.decision === 'changes' && !action.reason.trim()) return state
+      const response = {
+        id: deps.createId('rsp'),
+        versionId: action.versionId,
+        roomId: action.roomId,
+        decision: action.decision,
+        reason: action.reason,
+        respondedAt: action.respondedAt,
+      }
+      return {
+        ...state,
+        session: { ...session, proposalResponses: [...(session.proposalResponses ?? []), response] },
+      }
+    }
+
+    case 'ADD_SELECTED_POINT': {
+      if (!state.session) return state
+      const pt = pointFromSelection(state.session, action, deps)
+      if (!pt) return state
       return {
         ...state,
         undoStack: pushUndo(state.undoStack, state.session),
         session: {
           ...state.session,
-          sources: [...state.session.sources, replySource],
-          manualReplies: [...state.session.manualReplies, reply],
-          decisions: state.session.decisions.map((d) =>
-            d.id === action.decisionId ? { ...d, responseIds: [...d.responseIds, reply.id] } : d,
-          ),
+          editRevision: state.session.editRevision + 1,
+          points: [...state.session.points, pt],
+          selectedPointId: pt.id,
         },
       }
     }
+
+    case 'MARK_BACKGROUND':
+    case 'UNMARK_BACKGROUND': {
+      if (!state.session) return state
+      const others = (state.session.backgroundStarts ?? []).filter((start) => start !== action.start)
+      return {
+        ...state,
+        undoStack: pushUndo(state.undoStack, state.session),
+        session: {
+          ...state.session,
+          backgroundStarts: action.type === 'MARK_BACKGROUND' ? [...others, action.start] : others,
+        },
+      }
+    }
+
+    case 'SET_BRIEF_DRAFT': {
+      if (!state.session) return state
+      const baseText = state.session.drafts?.brief?.baseText ?? projectSession(state.session).briefText
+      return withDrafts(state, (d) => ({ ...d, brief: { text: action.text, baseText } }))
+    }
+
+    case 'RESET_BRIEF_DRAFT':
+      return withDrafts(state, (d) => ({ ...d, brief: undefined }))
+
+    case 'SET_AGREEMENT_DRAFT':
+      return withDrafts(state, (d) => ({ ...d, agreement: { ...d.agreement, [action.key]: action.terms } }))
+
+    case 'SET_DELIVERY_DRAFT':
+      return withDrafts(state, (d) => ({ ...d, delivery: { ...d.delivery, [action.versionId]: action.draft } }))
+
+    case 'SET_REPLY_DRAFT':
+      return withDrafts(state, (d) => ({ ...d, replies: { ...d.replies, [action.decisionId]: action.text } }))
 
     case 'ACCEPT_PROPOSAL_AS_WORDING': {
       if (!state.session) return state
@@ -478,6 +621,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         versionNumber: (latest?.versionNumber ?? 0) + 1,
         parentVersionId: latest?.id ?? null,
         status: 'proposed',
+        basis: scopeBasis(state.session),
         createdAt: deps.now(),
         digest: action.digest,
         terms: structuredClone(action.terms),
@@ -511,13 +655,36 @@ export function appReducer(state: AppState, action: AppAction): AppState {
 
     case 'ADD_DELIVERY_ATTEMPT': {
       if (!state.session) return state
-      const priorForVersion = state.session.deliveryAttempts.filter(
-        (a) => a.agreementVersionId === action.attempt.agreementVersionId,
-      )
+      const { attempt } = action
+      const version = state.session.agreementVersions.find((v) => v.id === attempt.agreementVersionId)
+      if (!version) return state
+      const url = validateSafeExternalUrl(attempt.previewUrl ?? '')
+      if (!url.ok) return state
+      const reviewSteps = attempt.reviewSteps.trim()
+      const notes = attempt.notes.trim()
+      if (!url.url && reviewSteps.length < 10) return state
+      if ((attempt.outcome === 'correction_requested' || attempt.outcome === 'extra_proposed') && !notes) return state
+      const prior = state.session.deliveryAttempts.filter((a) => a.agreementVersionId === version.id)
+      const previewUrl = url.url || null
+      const last = prior[prior.length - 1]
+      if (
+        last &&
+        last.previewUrl === previewUrl &&
+        last.reviewSteps === reviewSteps &&
+        last.notes === notes &&
+        last.outcome === attempt.outcome
+      ) {
+        return state
+      }
+      const checks = new Set(selectVersionChecks(version).map((c) => c.id))
       const record: DeliveryAttempt = {
-        ...action.attempt,
+        ...attempt,
+        previewUrl,
+        reviewSteps,
+        notes,
+        checkIds: attempt.checkIds.filter((id) => checks.has(id)),
         id: deps.createId('del'),
-        attemptNumber: priorForVersion.length + 1,
+        attemptNumber: prior.length + 1,
         createdAt: deps.now(),
       }
       return {
@@ -528,6 +695,14 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         },
       }
     }
+
+    case 'LOAD_PROJECT':
+      return {
+        ...initialAppState,
+        draftInput: action.draftInput,
+        draftOrigin: action.session.sources.filter((x) => x.origin !== 'manualReply').pop()?.origin ?? 'pasted',
+        session: action.session,
+      }
 
     case 'IMPORT_REVIEW': {
       const latestSource = action.session.sources.find(

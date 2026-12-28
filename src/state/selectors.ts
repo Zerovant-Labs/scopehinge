@@ -1,5 +1,6 @@
+import { clauseCoverage, type ClauseCoverage } from '../core/coverage.ts'
 import { projectSession } from '../core/project.ts'
-import type { Decision, Point, Projection, Session } from '../core/types.ts'
+import type { AgreementVersion, Decision, Point, Projection, ProposalResponse, Session } from '../core/types.ts'
 
 export function selectCurrentSource(session: Session | null) {
   if (!session) return null
@@ -10,9 +11,10 @@ export function selectCurrentSource(session: Session | null) {
 
 export function selectOmittedIds(session: Session | null): Set<string> {
   if (!session) return new Set()
-  return new Set(
-    session.edits.filter((e) => e.disposition === 'omitted').map((e) => e.targetId),
-  )
+  return new Set([
+    ...session.edits.filter((e) => e.disposition === 'omitted').map((e) => e.targetId),
+    ...(session.applications ?? []).flatMap((a) => a.supersededPointIds),
+  ])
 }
 
 export function selectFilteredPoints(session: Session | null): Point[] {
@@ -40,14 +42,44 @@ export function selectCounts(session: Session | null): {
   }
 }
 
+export function selectOpenDecisions(session: Session | null): Decision[] {
+  return session ? session.decisions.filter((d) => d.applicable) : []
+}
+
 export function selectTopDecision(session: Session | null): Decision | null {
-  if (!session) return null
-  const firstSelected = session.selectedQuestionIds[0]
-  if (firstSelected) {
-    const match = session.decisions.find((d) => d.id === firstSelected)
-    if (match) return match
-  }
-  return session.decisions[0] ?? null
+  const open = selectOpenDecisions(session)
+  return open.find((d) => d.id === session?.selectedQuestionIds[0]) ?? open[0] ?? null
+}
+
+export function selectBrief(session: Session): { text: string; isManual: boolean; stale: boolean } {
+  const generated = projectSession(session).briefText
+  const draft = session.drafts?.brief
+  if (!draft) return { text: generated, isManual: false, stale: false }
+  return { text: draft.text, isManual: true, stale: draft.baseText !== generated }
+}
+
+export function scopeBasis(session: Session): string {
+  const p = projectSession(session)
+  return JSON.stringify(
+    [p.builderTasks, p.clientInputs, p.exclusions, p.constraints, p.calculations].map((lines) =>
+      lines.map((line) => line.text),
+    ),
+  )
+}
+
+export function selectCoverage(session: Session): ClauseCoverage[] {
+  const source = selectCurrentSource(session)
+  if (!source) return []
+  const hidden = selectOmittedIds(session)
+  return clauseCoverage(source, session.points.filter((p) => !hidden.has(p.id)), new Set(session.backgroundStarts))
+}
+
+export function selectVersionChecks(version: AgreementVersion): { id: string; text: string }[] {
+  return version.terms.scope.map((text, i) => ({ id: `${version.id}:scope:${i}`, text }))
+}
+
+export function selectVersionResponse(session: Session, versionId: string): ProposalResponse | null {
+  return session.proposalResponses?.find((r) => r.versionId === versionId) ?? null
 }
 
 export function selectProjection(session: Session | null): Projection | null {
@@ -66,15 +98,12 @@ export function selectReadiness(session: Session | null) {
       blockersFund: ['No agreement snapshot created.'],
     }
   }
-  const conflicts = session.decisions.filter((d) => d.priorityTier === 1)
-  const materialGaps = session.decisions.filter((d) => d.priorityTier === 2)
-  const openReplies = (d: Decision) =>
-    d.responseIds.some((rid) =>
-      session.manualReplies.some((r) => r.id === rid && r.comparison === 'same'),
-    )
-  const unresolvedQuote = [...conflicts, ...materialGaps].filter((d) => !openReplies(d))
-  const blockersQuote = unresolvedQuote.map((d) => d.prompt)
-
+  const blockersQuote = session.decisions
+    .filter((d) => d.applicable && d.priorityTier <= 2)
+    .map((d) => d.prompt)
+  if (projectSession(session).builderTasks.length === 0) {
+    blockersQuote.push('No confirmed deliverable yet.')
+  }
   const latestVersion = session.agreementVersions[session.agreementVersions.length - 1]
   const blockersStart = [...blockersQuote]
   if (!latestVersion) {
@@ -86,6 +115,12 @@ export function selectReadiness(session: Session | null) {
     const pendingDeps = latestVersion.terms.dependencies.filter((d) => d.status === 'pending')
     if (pendingDeps.length > 0) {
       blockersStart.push(`Pending dependencies: ${pendingDeps.map((d) => d.label).join(', ')}`)
+    }
+    if (latestVersion.basis !== undefined && latestVersion.basis !== scopeBasis(session)) {
+      blockersStart.push('Reviewed scope changed after the latest version. Create a new version.')
+    }
+    if (selectVersionResponse(session, latestVersion.id)?.decision !== 'agrees') {
+      blockersStart.push(`No client agreement received for version ${latestVersion.versionNumber}.`)
     }
   }
 
