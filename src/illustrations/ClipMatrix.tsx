@@ -100,6 +100,21 @@ export function ClipMatrix() {
                           color: active ? 'var(--color-brand)' : 'var(--color-secondary)',
                         }}
                       >
+                        {active && (
+                          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" className="mr-1.5 inline-block align-[-2px]">
+                            <motion.path
+                              d="M2.5 7.5l3 3 6-7"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              initial={reduced ? false : { pathLength: 0 }}
+                              animate={{ pathLength: 1 }}
+                              transition={{ duration: reduced ? 0 : 0.25, delay: reduced ? 0 : clipIdx * 0.05 }}
+                            />
+                          </svg>
+                        )}
                         {active ? 'Included in example' : '—'}
                       </motion.div>
                     </td>
