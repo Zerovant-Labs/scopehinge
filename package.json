@@ -4,7 +4,8 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite build && wrangler dev --ip 127.0.0.1 --port 5173",
+    "dev:ui": "vite",
     "typecheck": "tsc -b",
     "lint": "eslint . --max-warnings=0",
     "test": "vitest run --exclude tests/e2e/**",

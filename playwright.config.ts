@@ -21,7 +21,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 4173 --strictPort',
+    command: 'node node_modules/wrangler/bin/wrangler.js dev --ip 127.0.0.1 --port 4173 --persist-to .wrangler/e2e --show-interactive-dev-session=false',
     url: 'http://127.0.0.1:4173',
     reuseExistingServer: false,
     timeout: 60000,
