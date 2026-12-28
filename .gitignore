@@ -29,3 +29,15 @@ artifacts/private/
 private/
 *.scopehinge.json
 *.recovery.json
+AGENTS.md
+GEMINI.md
+PROGRESS.md
+START-HERE.md
+execution/GITHUB.md
+execution/SETUP.md
+execution/SETTLEMENT.md
+execution/github.mjs
+execution/step.mjs
+execution/references/
+ScopeHinge-Gemini-Launch.zip
+ScopeHinge-Round2-Executor.zip
