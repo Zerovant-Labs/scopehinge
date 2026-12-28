@@ -4,8 +4,11 @@ import { ArrowRight } from 'lucide-react'
 import { MAX_SOURCE_CHARS, SAMPLE_REQUESTS } from '../../shared/constants.ts'
 import { RequestJourney } from '../illustrations/RequestJourney.tsx'
 import { useSession } from '../state/commands.ts'
+import type { SourceOrigin } from '../core/types.ts'
 import { ConfirmationDialog } from '../ui/ConfirmationDialog.tsx'
 import { ImportButton } from '../ui/ImportButton.tsx'
+import { RecentProjects, ReplaceDialog } from '../ui/Projects.tsx'
+import { currentRaw } from '../io/projects.ts'
 
 export function Home() {
   const { state, dispatch } = useSession()
@@ -13,6 +16,8 @@ export function Home() {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [pendingExample, setPendingExample] = useState<string | null>(null)
+
+  const [pendingReview, setPendingReview] = useState<{ text: string; origin: SourceOrigin } | null>(null)
 
   const charCount = state.draftInput.length
   const isOverLimit = charCount > MAX_SOURCE_CHARS
@@ -29,7 +34,13 @@ export function Home() {
       return
     }
     setError(null)
-    dispatch({ type: 'ANALYZE', text: state.draftInput, origin: state.draftOrigin })
+    const request = { text: state.draftInput, origin: state.draftOrigin }
+    const open = currentRaw(state.session)
+    if (open !== null && open !== request.text) {
+      setPendingReview(request)
+      return
+    }
+    if (open === null) dispatch({ type: 'ANALYZE', ...request })
     navigate('/review')
   }
 
@@ -130,7 +141,7 @@ export function Home() {
               <ImportButton label="Import" className="btn-ghost" />
             </div>
             <p id="privacy-hint" className="text-xs" style={{ color: 'var(--color-secondary)' }}>
-              Reviewed in this tab. Refreshing clears your work.
+              Reviewed in this tab. Refreshing clears unsaved work.
             </p>
           </div>
 
@@ -160,6 +171,9 @@ export function Home() {
           </p>
         </aside>
       </div>
+
+      <RecentProjects />
+      <ReplaceDialog pending={pendingReview} onClose={() => setPendingReview(null)} />
 
       <ConfirmationDialog
         open={pendingExample !== null}

@@ -4,7 +4,8 @@ import { ArrowRight, Download, Printer, Undo2 } from 'lucide-react'
 import { exportPrivateReview } from '../io/portable.ts'
 import { triggerPrint } from '../io/print.ts'
 import { useSession } from '../state/commands.ts'
-import { selectProjection } from '../state/selectors.ts'
+import { selectBrief, selectProjection } from '../state/selectors.ts'
+import { BriefCompare } from '../ui/OutputEditor.tsx'
 import { CopyButton } from '../ui/CopyButton.tsx'
 import { OutputEditor } from '../ui/OutputEditor.tsx'
 
@@ -25,13 +26,26 @@ export function Brief() {
     )
   }
 
+  const brief = selectBrief(session)
+
+  function backup() {
+    if (!session) return
+    const result = exportPrivateReview(session)
+    if (!result.ok) dispatch({ type: 'NOTIFY', message: result.error, tone: 'warning' })
+  }
+
+  function setBrief(text: string, rebase = false) {
+    if (rebase) dispatch({ type: 'RESET_BRIEF_DRAFT' })
+    dispatch({ type: 'SET_BRIEF_DRAFT', text })
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4 no-print">
         <div>
           <h1 className="page-title" tabIndex={-1}>Brief & checklist</h1>
           <p className="text-sm mt-1" style={{ color: 'var(--color-secondary)' }}>
-            All copy actions read the exact preview derived from your reviewed records.
+            Copy and print use exactly the brief shown below.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -47,7 +61,7 @@ export function Brief() {
           )}
           <button
             type="button"
-            onClick={() => exportPrivateReview(session)}
+            onClick={backup}
             className="btn-secondary"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
@@ -137,16 +151,35 @@ export function Brief() {
       <div className="no-print">
         <OutputEditor
           id="brief-output-editor"
-          title="Editable brief preview"
-          description="Live text copied by Copy brief. Update items on Review to keep evidence attached."
-          value={projection.briefText}
-          readOnly
+          title="Editable brief"
+          description={brief.isManual
+            ? 'Contains your manual changes. Private notes are never added.'
+            : 'Follows the reviewed scope. Type here to make manual changes.'}
+          value={brief.text}
+          onChange={setBrief}
+          blocked={brief.stale ? 'Reviewed scope changed. Choose a version below before copying.' : undefined}
           copyLabel="Copy brief"
           onPrint={triggerPrint}
           rows={14}
         />
+        {brief.isManual && (
+          <BriefCompare
+            draft={brief.text}
+            generated={projection.briefText}
+            baseText={session.drafts?.brief?.baseText ?? projection.briefText}
+            stale={brief.stale}
+            onChange={setBrief}
+            onRestore={() => dispatch({ type: 'RESET_BRIEF_DRAFT' })}
+          />
+        )}
       </div>
 
+      {brief.isManual ? (
+        <article className="print-only space-y-4">
+          {brief.stale && <p>Draft written before the latest scope changes. Confirm before sending.</p>}
+          <pre className="whitespace-pre-wrap font-sans">{brief.text}</pre>
+        </article>
+      ) : (
       <article className="print-only space-y-4">
         <h1>{projection.title}</h1>
         <p>{projection.overview}</p>
@@ -217,6 +250,7 @@ export function Brief() {
           </section>
         )}
       </article>
+      )}
     </div>
   )
 }

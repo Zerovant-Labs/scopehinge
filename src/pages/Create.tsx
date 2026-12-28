@@ -1,10 +1,13 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ArrowRight } from 'lucide-react'
+import { MAX_SOURCE_CHARS } from '../../shared/constants.ts'
+import { currentRaw } from '../io/projects.ts'
 import { useSession } from '../state/commands.ts'
+import { ReplaceDialog } from '../ui/Projects.tsx'
 
 export function Create() {
-  const { dispatch } = useSession()
+  const { state, dispatch } = useSession()
   const navigate = useNavigate()
 
   const [who, setWho] = useState('')
@@ -32,9 +35,18 @@ export function Create() {
   const [manualOverride, setManualOverride] = useState<string | null>(null)
   const previewText = manualOverride ?? generatedProse
 
+  const [pending, setPending] = useState<{ text: string; origin: 'composed' } | null>(null)
+  const isOverLimit = previewText.length > MAX_SOURCE_CHARS
+
   function useRequest() {
-    if (!previewText.trim()) return
-    dispatch({ type: 'ANALYZE', text: previewText, origin: 'composed' })
+    if (!previewText.trim() || isOverLimit) return
+    const request = { text: previewText, origin: 'composed' as const }
+    const open = currentRaw(state.session)
+    if (open !== null && open !== request.text) {
+      setPending(request)
+      return
+    }
+    if (open === null) dispatch({ type: 'ANALYZE', ...request })
     navigate('/review')
   }
 
@@ -97,9 +109,17 @@ export function Create() {
             placeholder="Fill any field on the left to build your request here..."
             className="field-textarea"
           />
+          <p
+            role={isOverLimit ? 'alert' : undefined}
+            className="font-technical text-xs"
+            style={{ color: isOverLimit ? 'var(--color-danger)' : 'var(--color-secondary)' }}
+          >
+            {previewText.length.toLocaleString()} / {MAX_SOURCE_CHARS.toLocaleString()}
+            {isOverLimit && ' — shorten the request before reviewing.'}
+          </p>
           <button
             type="button"
-            disabled={!previewText.trim()}
+            disabled={!previewText.trim() || isOverLimit}
             onClick={useRequest}
             className="btn-primary w-full sm:w-auto"
           >
@@ -108,6 +128,7 @@ export function Create() {
           </button>
         </section>
       </div>
+      <ReplaceDialog pending={pending} onClose={() => setPending(null)} />
     </div>
   )
 }

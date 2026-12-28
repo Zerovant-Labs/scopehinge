@@ -1,5 +1,5 @@
-import { lazy, Suspense, useReducer } from 'react'
-import { BrowserRouter, Link, Route, Routes } from 'react-router'
+import { lazy, Suspense, useEffect, useReducer } from 'react'
+import { BrowserRouter, Link, Outlet, Route, Routes } from 'react-router'
 import { MotionConfig } from 'motion/react'
 import { Brief } from './pages/Brief.tsx'
 import { Clarify } from './pages/Clarify.tsx'
@@ -10,9 +10,13 @@ import { Home } from './pages/Home.tsx'
 import { Privacy } from './pages/Privacy.tsx'
 import { Questions } from './pages/Questions.tsx'
 import { Review } from './pages/Review.tsx'
+import { Respond } from './pages/Respond.tsx'
+import { Proposal } from './pages/Proposal.tsx'
 import { Agreement } from './pages/Agreement.tsx'
+import { isClean } from './io/projects.ts'
 import { SessionContext } from './state/commands.ts'
 import { appReducer, initialAppState } from './state/reducer.ts'
+import { SaveStatus } from './ui/Projects.tsx'
 import { Shell } from './ui/Shell.tsx'
 
 const LazyEscrow = lazy(() =>
@@ -36,16 +40,29 @@ function NotFound() {
 
 export function App() {
   const [state, dispatch] = useReducer(appReducer, initialAppState)
+  const { session, draftInput } = state
   const hasUnsavedWork = Boolean(
-    state.session && (state.session.editRevision > 0 || state.session.privateNotes.trim().length > 0),
+    session && !isClean(session, draftInput) && (session.editRevision > 0 || session.privateNotes.trim().length > 0),
   )
+
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (session && !isClean(session, draftInput) && (session.editRevision > 0 || session.privateNotes.trim())) {
+        event.preventDefault()
+      }
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [session, draftInput])
 
   return (
     <MotionConfig reducedMotion="user">
       <SessionContext.Provider value={{ state, dispatch, hasUnsavedWork }}>
         <BrowserRouter>
-          <Shell>
-            <Routes>
+          <Routes>
+            <Route path="/respond" element={<main className="mx-auto max-w-xl p-4"><Respond /></main>} />
+            <Route path="/proposal" element={<main className="mx-auto max-w-xl p-4"><Proposal /></main>} />
+            <Route element={<Shell><SaveStatus /><Outlet /></Shell>}>
               <Route path="/" element={<Home />} />
               <Route path="/create" element={<Create />} />
               <Route path="/review" element={<Review />} />
@@ -65,8 +82,8 @@ export function App() {
               <Route path="/demo" element={<Demo />} />
               <Route path="/privacy" element={<Privacy />} />
               <Route path="*" element={<NotFound />} />
-            </Routes>
-          </Shell>
+            </Route>
+          </Routes>
         </BrowserRouter>
       </SessionContext.Provider>
     </MotionConfig>

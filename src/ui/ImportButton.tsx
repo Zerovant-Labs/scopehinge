@@ -5,6 +5,7 @@ import { MAX_IMPORT_BYTES } from '../../shared/constants.ts'
 import { canonicalizeAgreementTerms, sha256Hex } from '../features/settlement/canonical.ts'
 import { exportPrivateReview, parseImportedFileText } from '../io/portable.ts'
 import type { ImportParseResult } from '../io/portable.ts'
+import { untrack } from '../io/projects.ts'
 import { useSession } from '../state/commands.ts'
 import { ConfirmationDialog } from './ConfirmationDialog.tsx'
 
@@ -66,12 +67,17 @@ export function ImportButton({ label, className = 'btn-secondary' }: { label: st
         confirmLabel="Import file"
         secondaryAction={state.session ? {
           label: 'Save private review',
-          onClick: () => { if (state.session) exportPrivateReview(state.session) },
+          onClick: () => {
+            if (!state.session) return
+            const result = exportPrivateReview(state.session)
+            if (!result.ok) dispatch({ type: 'NOTIFY', message: result.error, tone: 'warning' })
+          },
         } : undefined}
         onCancel={() => setPending(null)}
         onConfirm={() => {
           if (!pending) return
           if (pending.kind === 'private') {
+            untrack(pending.session.id)
             dispatch({ type: 'IMPORT_REVIEW', session: pending.session })
             navigate(pending.session.sources.length ? '/review' : '/agreement')
           } else {
