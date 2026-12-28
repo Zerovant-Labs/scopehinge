@@ -3,6 +3,8 @@ import { Link } from 'react-router'
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import { useSession } from '../state/commands.ts'
 import { selectProjection } from '../state/selectors.ts'
+import { AnswerReview } from '../ui/AnswerReview.tsx'
+import { ClientLink } from '../ui/ClientLink.tsx'
 import { CopyButton } from '../ui/CopyButton.tsx'
 
 export function Questions() {
@@ -23,7 +25,7 @@ export function Questions() {
     )
   }
 
-  const unselected = session.decisions.filter((d) => !session.selectedQuestionIds.includes(d.id))
+  const unselected = session.decisions.filter((d) => d.applicable && !session.selectedQuestionIds.includes(d.id))
 
   return (
     <div className="space-y-6">
@@ -181,6 +183,19 @@ export function Questions() {
           </pre>
         </section>
       </div>
+
+      <ClientLink key={session.id} session={session} questions={projection.selectedQuestions} />
+
+      {session.manualReplies.length > 0 && (
+        <section className="surface-panel p-6 space-y-3" aria-labelledby="reply-inbox-title">
+          <h2 id="reply-inbox-title" className="text-lg font-semibold" style={{ fontFamily: 'var(--font-sans)' }}>
+            Replies
+          </h2>
+          {session.manualReplies.map((r) => (
+            <AnswerReview key={r.id} session={session} reply={r} />
+          ))}
+        </section>
+      )}
     </div>
   )
 }

@@ -6,6 +6,7 @@ import { BookingScene } from '../illustrations/BookingScene.tsx'
 import { ClipMatrix } from '../illustrations/ClipMatrix.tsx'
 import { useSession } from '../state/commands.ts'
 import { selectCurrentSource } from '../state/selectors.ts'
+import { AnswerReview } from '../ui/AnswerReview.tsx'
 import { CopyButton } from '../ui/CopyButton.tsx'
 
 export function Clarify() {
@@ -16,7 +17,6 @@ export function Clarify() {
 
   const [bookingChoice, setBookingChoice] = useState<'unknown' | 'unavailable' | 'allow_another'>('unknown')
   const [showExamples, setShowExamples] = useState(true)
-  const [replyText, setReplyText] = useState('')
   const [prediction, setPrediction] = useState('')
   const [comparison, setComparison] = useState<ManualReply['comparison']>('still_open')
 
@@ -35,8 +35,8 @@ export function Clarify() {
   const requestedId = params.get('decision')
   const decision =
     session.decisions.find((d) => d.id === requestedId) ??
-    session.decisions.find((d) => d.exampleKind !== null) ??
-    session.decisions[0] ??
+    session.decisions.find((d) => d.applicable && d.exampleKind !== null) ??
+    session.decisions.find((d) => d.applicable) ??
     null
 
   if (!decision) {
@@ -50,6 +50,11 @@ export function Clarify() {
 
   const questionText = session.questionOverrides[decision.id] ?? decision.prompt
   const repliesForDecision = session.manualReplies.filter((r) => r.decisionId === decision.id)
+
+  const replyText = session.drafts?.replies?.[decision.id] ?? ''
+  const setReplyText = (text: string) => {
+    if (decision) dispatch({ type: 'SET_REPLY_DRAFT', decisionId: decision.id, text })
+  }
 
   function recordReply() {
     if (!replyText.trim() || !decision) return
@@ -127,7 +132,7 @@ export function Clarify() {
             {questionText}
           </h2>
 
-          {showExamples && decision.exampleKind === 'booking' && (
+          {showExamples && decision.applicable && decision.exampleKind === 'booking' && (
             <div className="space-y-3 rounded-2xl p-4" style={{ backgroundColor: '#F6F4FD' }}>
               <BookingScene mode="clarify" previewState={bookingChoice} />
               <div className="flex flex-wrap gap-2" role="group" aria-label="Booking hypothetical choices">
@@ -157,12 +162,12 @@ export function Clarify() {
             </div>
           )}
 
-          {showExamples && decision.exampleKind === 'clip' && <ClipMatrix />}
+          {showExamples && decision.applicable && decision.exampleKind === 'clip' && <ClipMatrix />}
 
           <div className="border-t pt-5 space-y-3" style={{ borderColor: 'var(--color-border)' }}>
             <h3 className="text-base font-semibold">Record a manual client reply</h3>
             <p className="text-xs" style={{ color: 'var(--color-secondary)' }}>
-              No live collaboration is claimed in Round 2. Paste the reply you received outside ScopeHinge to compare it side by side with your prediction.
+              Paste a reply you received outside ScopeHinge. Nothing changes until you preview and apply it.
             </p>
             <textarea
               aria-label="Manual client reply"
@@ -197,20 +202,9 @@ export function Clarify() {
 
           {repliesForDecision.length > 0 && (
             <div className="space-y-2 border-t pt-4" style={{ borderColor: 'var(--color-border)' }}>
-              <h3 className="text-sm font-semibold">Saved manual replies</h3>
+              <h3 className="text-sm font-semibold">Saved replies</h3>
               {repliesForDecision.map((r) => (
-                <div key={r.id} className="rounded-xl border p-3 text-sm space-y-1" style={{ borderColor: 'var(--color-border)' }}>
-                  <div className="flex flex-wrap justify-between gap-2 text-xs" style={{ color: 'var(--color-secondary)' }}>
-                    <span>{r.origin}</span>
-                    <span className="capitalize font-semibold">{r.comparison.replace('_', ' ')}</span>
-                  </div>
-                  <p>{r.text}</p>
-                  {r.prediction && (
-                    <p className="text-xs" style={{ color: 'var(--color-secondary)' }}>
-                      Private prediction: {r.prediction}
-                    </p>
-                  )}
-                </div>
+                <AnswerReview key={r.id} session={session} reply={r} />
               ))}
             </div>
           )}
