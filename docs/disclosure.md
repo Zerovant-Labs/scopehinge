@@ -1,0 +1,18 @@
+# ScopeHinge Disclosures
+
+## Participant & authorship
+
+- **Sole participant**: Ayush Verma (`Zerovant-Labs`).
+
+## AI assistance disclosure
+
+- Gemini assisted with the initial plan, specification and reference mockups. OpenAI Codex continued implementation, regression testing, browser verification and the submission draft. Ayush Verma supplied the product direction and remains the sole participant.
+- Local development and planning materials (including executor instructions and AI-generated UI reference PNGs) are intentionally excluded from Git tracking via commit `56a3a2c` (`chore: exclude local development and planning materials`), while application code, synthetic test fixtures (`execution/fixtures/review.json`) and documentation remain tracked.
+- All UI artwork in the local release (`HingeMark`, `RequestJourney`, `BookingScene`, `ClipMatrix`, `DecisionFork`, `ReceiptPath`) is original inline SVG code; no mockup PNGs are embedded in the application.
+
+## Dependencies & fonts
+
+- React, React Router, Zod, Lucide React, Motion for React (`motion/react`), Tailwind CSS (`@tailwindcss/vite`), Vite, Vitest, Playwright, axe-core, Wrangler.
+- Locally bundled fonts via Fontsource: DM Sans Variable, Fraunces Variable, DM Mono.
+- Optional server extraction targets Groq (`openai/gpt-oss-20b`) only when explicitly enabled by an operator with per-request user consent. See https://console.groq.com/docs/your-data for provider data controls.
+- Optional testnet contract targets Soroban (`soroban-sdk`) on Stellar Testnet with Circle's testnet USDC issuer.
