@@ -7,42 +7,44 @@ export function resolvePointsAndConflicts(
   const points = rawPoints.map((p) => ({ ...p, spans: [...p.spans], affectedIds: [...p.affectedIds] }))
   const conflictDecisions: Decision[] = []
 
-  const pageExactByPhase = new Map<string, Point[]>()
+  const countGroups = new Map<string, Point[]>()
   for (const p of points) {
     if (
-      p.subject === 'pages' &&
-      p.polarity === 'positive' &&
+      p.kind === 'task' &&
+      p.unit &&
       p.quantity !== null &&
-      p.condition === null
+      p.condition === null &&
+      p.polarity === 'positive' &&
+      p.modality !== 'uncertain' &&
+      !['formats', 'sizes', 'currency', 'date'].includes(p.unit)
     ) {
-      const phaseKey = p.phase ?? 'launch'
-      const list = pageExactByPhase.get(phaseKey) ?? []
-      list.push(p)
-      pageExactByPhase.set(phaseKey, list)
+      const key = `${p.subject === 'pages' ? 'pages' : `${p.subject}.${p.unit}`}.${p.phase ?? 'launch'}`
+      countGroups.set(key, [...(countGroups.get(key) ?? []), p])
     }
   }
 
-  for (const [phase, group] of pageExactByPhase.entries()) {
-    const distinctQuantities = new Set(group.map((g) => g.quantity))
-    if (distinctQuantities.size > 1) {
-      for (const p of group) {
-        p.status = 'unclear'
-        p.reason = `Conflicting ${phase} page count (${Array.from(distinctQuantities).join(' vs ')}). Do not pick an arbitrary winner.`
-      }
-      conflictDecisions.push({
-        id: deps.createId('dec'),
-        field: `conflict.pages.${phase}`,
-        pointIds: group.map((g) => g.id),
-        affectedTaskIds: group.map((g) => g.id),
-        prompt: `How many pages are actually included for ${phase} (${Array.from(distinctQuantities).join(' or ')})?`,
-        privateReason: 'Two incompatible exact page counts apply to the same phase.',
-        priorityTier: 1,
-        sourceOrder: group[0]?.spans[0]?.start ?? 0,
-        applicable: true,
-        exampleKind: null,
-        responseIds: [],
-      })
+  for (const [key, group] of countGroups.entries()) {
+    const distinct = Array.from(new Set(group.map((g) => g.quantity)))
+    if (distinct.length < 2) continue
+    const unit = group[0]?.unit ?? 'items'
+    const phase = group[0]?.phase ?? 'launch'
+    for (const p of group) {
+      p.status = 'unclear'
+      p.reason = `Conflicting ${phase} ${unit} count (${distinct.join(' vs ')}). Do not pick an arbitrary winner.`.slice(0, 400)
     }
+    conflictDecisions.push({
+      id: deps.createId('dec'),
+      field: `conflict.${key}`.slice(0, 120),
+      pointIds: group.map((g) => g.id).slice(0, 19),
+      affectedTaskIds: group.map((g) => g.id).slice(0, 30),
+      prompt: `How many ${unit} are actually included for ${phase} (${distinct.join(' or ')})?`.slice(0, 300),
+      privateReason: 'Two incompatible exact counts apply to the same phase.',
+      priorityTier: 1,
+      sourceOrder: group[0]?.spans[0]?.start ?? 0,
+      applicable: true,
+      exampleKind: null,
+      responseIds: [],
+    })
   }
 
   const datesByMilestone = new Map<string, Point[]>()

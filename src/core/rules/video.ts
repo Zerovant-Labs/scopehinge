@@ -18,11 +18,11 @@ export function buildVideoArtifacts(
   )
   if (!formatPoint) return { decisions, calculations }
 
-  const explicitAll = /\b(?:for every clip|for each clip|both formats for every|all formats for each|every clip in both)\b/i.test(allText)
+  const explicitAll = /\b(?:for (?:every|each) clip|(?:every|each) clip (?:needs?|gets?|in both)|both formats for every|all formats for each)\b/i.test(allText)
   const explicitPerClip = /\bclip\s*1\b.*\bclip\s*2\b|\bvertical only for clip|\bsquare only for clip/i.test(allText)
   const clipCount = clipPoint.quantity ? Number.parseInt(clipPoint.quantity, 10) : NaN
 
-  if (explicitAll && clipPoint.status === 'confirmed' && formatPoint.status === 'confirmed' && formatPoint.quantity === '2' && Number.isFinite(clipCount) && clipCount > 0 && clipCount <= 20) {
+  if (explicitAll && clipPoint.status === 'confirmed' && clipPoint.condition === null && formatPoint.status === 'confirmed' && formatPoint.quantity === '2' && Number.isFinite(clipCount) && clipCount > 0 && clipCount <= 20) {
     const product = clipCount * 2
     calculations.push({
       id: deps.createId('calc'),

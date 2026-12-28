@@ -1,35 +1,121 @@
-import { extractPhraseSpan, makeSpan, parseNumberToken } from './source.ts'
-import { findVagueTerms, inspectQualifiers, isPromptInjectionOrGreeting } from './qualifiers.ts'
-import type { Clause, DomainKind, EngineDeps, Point, PointOwner, Source, Span } from './types.ts'
+import { makeSpan, normalizeText, parseNumberToken } from './source.ts'
+import { findVagueTerms, inspectQualifiers, isPromptInjectionOrGreeting, type ClauseQualifiers } from './qualifiers.ts'
+import type { Clause, DomainKind, EngineDeps, Point, PointKind, Source, Span } from './types.ts'
 
-const MONTH_PATTERN = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?'
-const DATE_REGEX = new RegExp(`\\b(?:\\d{1,2}\\s+(?:${MONTH_PATTERN})|(?:${MONTH_PATTERN})\\s+\\d{1,2}|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b`, 'i')
-const NUMBER_TOKEN = '(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)'
+const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)'
+const ORDINAL = '\\d{1,2}(?:st|nd|rd|th)?'
+const DATE_REGEX = new RegExp(
+  `\\b(?:${ORDINAL}\\s+${MONTH}(?:,?\\s+\\d{4})?|${MONTH}\\s+${ORDINAL}(?:,?\\s+\\d{4})?|(?:(?:next|this)\\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|end of (?:the )?(?:week|month)|next (?:week|month)|tomorrow)\\b`,
+  'gi',
+)
+const RELATIVE_DATE = /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:business\s+|working\s+)?(?:days?|weeks?)\s+after\s+[a-z]+/i
+const AMOUNT =
+  /(?:\b(?:up to|at most|around|about|budget(?:\s+of)?(?:\s+up to)?|max(?:imum)?(?:\s+of)?)\s+)?(?:(?:₹|\$|€|£|\brs\.?|\binr|\busd|\beur|\bgbp)\s*\d[\d,]*(?:\.\d+)?(?:k\b)?|\b\d[\d,]*(?:\.\d+)?\s*(?:dollars|rupees|euros|pounds|inr|usd|eur|gbp)\b)/i
+const NUM = '(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)'
+const SUPPLY =
+  /\b(?:we|we'll|we will|i|i'll|i will|our team|you|you'll|you will|client|developer|builder)\s+(?:will\s+)?(?:supply|provide|send|share|give)\s+(?:you\s+)?(?:the\s+|all\s+)?([^.;!]+)/i
+const WORK_VERB =
+  /\b(?:build|design|create|make|develop|edit|deliver|send|include|add|redesign|launch|publish|integrate|proofread|prepare|export|translate|write|fix|repair|debug|reconcile|update|migrate|record|test|draft|review|analy[sz]e|set up|configure|produce|print|train|email|remove|replace)\b/i
+const NEED = /\b(?:need|needs|want|wants|would like|looking for)\s+(?!(?:it|this|that|them)\b)\S/i
+const REPAIR = /^(?:please\s+|also\s+|(?:can|could) you\s+)?(?:fix|repair|debug|update|change|move|improve|optimi[sz]e|migrate|remove|replace|translate|proofread|reconcile|redesign)\b/i
+const MILESTONE_ONLY = /^(?:and\s+|then\s+)?(?:launch|final\b|draft\b|first cut|rough cut|deadline|due\b)/i
+const PLATFORM = /\b(?:must|has to|have to|needs? to|should)\s+(?:run|work|support|be compatible|load)\b|\boffline\b/i
+const SITE = /(?<![-\w])(?:landing page|homepage|web ?site|web app|site)\b/i
 
-function makePoint(
-  deps: EngineDeps,
-  partial: Omit<Point, 'id' | 'affectedIds' | 'origin'> & { affectedIds?: string[]; origin?: Point['origin'] },
-): Point {
+const FEATURES: Array<{ subject: string; label: string; pattern: RegExp }> = [
+  { subject: 'login', label: 'Login', pattern: /\b(?:log[ -]?in|sign[ -]?in|sign[ -]?up)\b/i },
+  { subject: 'contact_form', label: 'Contact form', pattern: /\bcontact form\b/i },
+  { subject: 'gallery', label: 'Gallery', pattern: /\bgaller(?:y|ies)\b/i },
+  { subject: 'booking', label: 'Online booking', pattern: /\b(?:online booking|request an appointment|bookings?|appointments?|reservations?)\b/i },
+  { subject: 'payments', label: 'Online payments', pattern: /\b(?:online payments?|payments?|stripe|razorpay|paypal)\b/i },
+  { subject: 'checkout', label: 'Online checkout', pattern: /\b(?:online checkout|checkout)\b/i },
+  { subject: 'captions', label: 'Captions', pattern: /\b(?:captions?|subtitles?)\b/i },
+  { subject: 'blog', label: 'Blog', pattern: /\bblog\b/i },
+  { subject: 'filming', label: 'Filming', pattern: /\bfilming\b/i },
+  { subject: 'source_files', label: 'Editable source files', pattern: /\b(?:source files?|editable project file|editable files?)\b/i },
+  { subject: 'rewrite', label: 'Rewriting', pattern: /\b(?:rewrite|rewriting)\b/i },
+  { subject: 'animation', label: 'Animation', pattern: /\b(?:animation|animate)\b/i },
+]
+
+export function listPageNames(text: string): string[] {
+  const onlyList = /\bonly\b.*\bat launch\b/i.test(text)
+  if (!/\bpages?\b/i.test(text) && !onlyList) return []
+  const before = /\b((?:[A-Z][\w']*\s*(?:,|\band\b|&)\s*)+[A-Z][\w']*)\s+pages\b/.exec(text)
+  const after = /(\bincluding\b|\bincl\.?|:|\bpages?\s+(?:are|will be|called|named)\b|\bonly\b)\s*(.+)$/i.exec(text)
+  const tail = after?.[2] ?? before?.[1]
+  if (!tail) return []
+  const names = tail
+    .split(/,|\band\b|&/i)
+    .map((n) => n.replace(/\b(?:a|an|the|pages?|at launch|for launch|only|also)\b|[.:]/gi, '').trim())
+    .filter((n) => n !== '' && n.split(/\s+/).length <= 3 && !/^\d+$/.test(n))
+  const minimum = after && /incl/i.test(after[1] ?? '') ? 1 : 2
+  return names.length >= minimum ? names : []
+}
+
+function isNegatedMention(norm: string, start: number, end: number): boolean {
+  if (/^[\w ]{0,14}?\bnot\s+(?:required|needed|included|wanted)\b/.test(norm.slice(end))) return true
+  const negations = Array.from(norm.slice(0, start).matchAll(/\b(?:no|not(?!\s+only)|without|exclude|excluding|except|don't|never|skip)\b/g))
+  const last = negations.at(-1)
+  if (!last) return false
+  const between = norm.slice(last.index + last[0].length, start)
+  return !/\bbut\b|(?:,|\band\b)\s*(?:please\s+)?(?:include|add|with|need|want|build)\b/.test(between)
+}
+
+export function isBackgroundClause(normalized: string): boolean {
+  return (
+    /^(?:(?:we|i)\s+(?:already\s+)?(?:have|own|run|use|currently|are|am)\b|(?:we've|i've)\s+(?:already\s+)?got\b|our\s+\w+(?:\s+\w+)?\s+(?:is|uses|runs)\b)/.test(normalized) &&
+    !/\b(?:need|want|looking for|would like)\b|\bto\s+(?:build|edit|fix|make|create|design|translate)\b/.test(normalized)
+  )
+}
+
+function objectSubject(norm: string): string {
+  const m = /^(?:please\s+)?(?:(?:do not|don't)\s+(?:include|add|build)|add|include|build|create|need|want|no|without)\s+(?:a |an |the |any )?([a-z][a-z -]*)/.exec(norm)
+  const object = m?.[1]?.replace(/\b(?:at launch|for now|later|yet|please)\b.*$/, '').trim().replace(/s$/, '')
+  return object ? object.slice(0, 120) : 'general'
+}
+
+type Draft = Partial<Omit<Point, 'id' | 'spans'>> & { kind: PointKind; label: string; reason: string; spans: Span[] }
+
+function clip(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text
+}
+
+function makePoint(deps: EngineDeps, q: ClauseQualifiers, draft: Draft): Point {
   return {
     id: deps.createId('pt'),
-    affectedIds: partial.affectedIds ?? [],
-    origin: partial.origin ?? 'engine',
-    ...partial,
+    status: 'confirmed',
+    owner: 'builder',
+    phase: q.phase,
+    polarity: 'positive',
+    modality: q.modality,
+    condition: q.condition,
+    quantity: null,
+    unit: null,
+    subject: null,
+    affectedIds: [],
+    origin: 'engine',
+    ...draft,
+    label: clip(draft.label, 300),
+    reason: clip(draft.reason, 400),
   }
 }
 
-function ownerPrefix(owner: PointOwner, label: string): string {
-  if (owner === 'client') return `Client supplies ${label}`
-  if (owner === 'builder') return `Builder supplies ${label}`
-  return label
+function detectMilestone(norm: string): string {
+  if (/\b(?:first cut|rough cut)\b/.test(norm)) return 'first_cut'
+  if (/\bdraft\b/.test(norm)) return 'draft'
+  if (SUPPLY.test(norm)) return 'client_input'
+  if (/\b(?:final|deliver|delivery|deadline|due)\b/.test(norm)) return 'final'
+  if (/\blaunch\b/.test(norm)) return 'launch'
+  return 'milestone'
 }
 
-function detectMilestone(norm: string): string {
-  if (/\b(?:first cut|rough cut)\b/i.test(norm)) return 'first_cut'
-  if (/\bdraft\b/i.test(norm)) return 'draft'
-  if (/\bfinal(?:\s+edit|\s+delivery|\s+cut)?\b/i.test(norm)) return 'final'
-  if (/\blaunch\b/i.test(norm)) return 'launch'
-  return 'milestone'
+const MILESTONE_LABEL: Record<string, string> = {
+  first_cut: 'First cut by',
+  draft: 'Draft milestone:',
+  client_input: 'Client input due:',
+  final: 'Final deadline:',
+  launch: 'Launch target:',
+  milestone: 'Date noted:',
 }
 
 export function detectDomain(points: Point[], raw: string): DomainKind {
@@ -53,869 +139,413 @@ export function detectDomain(points: Point[], raw: string): DomainKind {
   return 'general'
 }
 
+function clauseDrafts(source: Source, clause: Clause, q: ClauseQualifiers, deps: EngineDeps): Point[] {
+  const norm = clause.normalized
+  const text = clause.text
+  const lead = /[\p{L}\p{N}₹$€£<]/u.exec(text)?.index ?? 0
+  const whole = makeSpan(source, clause.start + lead, Math.min(clause.end, clause.start + lead + 1000))
+  const wholeText = text.slice(lead)
+  const phrase = (index: number, length: number) => makeSpan(source, clause.start + index, clause.start + index + length)
+  const out: Point[] = []
+  const add = (draft: Omit<Draft, 'spans'> & { spans?: Span[] }) => out.push(makePoint(deps, q, { spans: [whole], ...draft }))
+  const count = (pattern: string) => {
+    const m = new RegExp(pattern, 'i').exec(norm)
+    return m ? { match: m, value: parseNumberToken(m[1] ?? '') } : null
+  }
+  const background = isBackgroundClause(norm)
+
+  for (const v of findVagueTerms(text)) {
+    const timing = v.category === 'timing'
+    add({
+      kind: 'style',
+      label: timing ? `Timing phrase: "${v.word}"` : `Style preference: "${v.word}"`,
+      status: 'unclear',
+      spans: [phrase(v.start, v.end - v.start)],
+      owner: 'unknown',
+      modality: 'uncertain',
+      condition: null,
+      subject: timing ? 'timing' : 'style',
+      reason: timing
+        ? `"${v.word}" does not specify an agreed calendar date or turnaround.`
+        : `"${v.word}" is subjective and needs examples or concrete criteria.`,
+    })
+  }
+
+  const amount = AMOUNT.exec(text)
+  if (amount) {
+    const value = amount[0].trim()
+    add({
+      kind: 'constraint',
+      label: q.isConditional ? `Conditional budget ceiling (${value})` : `Budget note (${value})`,
+      spans: [phrase(amount.index, amount[0].length)],
+      owner: 'client',
+      modality: q.isConditional ? 'conditional' : 'explicit',
+      condition: q.condition ?? q.bound,
+      quantity: value.slice(0, 80),
+      unit: 'currency',
+      subject: 'budget',
+      reason: q.isConditional
+        ? 'Conditional ceiling only, not an agreed spend or quote.'
+        : 'Amount mentioned by the client, not a committed invoice amount.',
+    })
+  }
+
+  const relative = RELATIVE_DATE.exec(text)
+  const dates = Array.from(text.matchAll(DATE_REGEX))
+  const milestone = detectMilestone(norm)
+  if (relative) {
+    add({
+      kind: 'date',
+      label: `Relative milestone: ${wholeText}`,
+      owner: 'shared',
+      phase: milestone,
+      modality: 'conditional',
+      condition: relative[0],
+      quantity: relative[0],
+      unit: 'relative_date',
+      subject: 'date',
+      reason: 'Trigger-based milestone preserved verbatim without inventing a calendar date.',
+    })
+  }
+  for (const d of dates) {
+    add({
+      kind: 'date',
+      label: `${MILESTONE_LABEL[milestone]} ${d[0]}`,
+      status: q.isTentative || q.isConditional ? 'unclear' : 'confirmed',
+      spans: [phrase(d.index, d[0].length)],
+      owner: 'shared',
+      phase: milestone,
+      quantity: d[0].toLowerCase(),
+      unit: 'date',
+      subject: `date:${milestone}`,
+      reason: 'Date preserved without inventing a year or timezone.',
+    })
+  }
+
+  if (text.length + clause.start < source.raw.length && source.raw[clause.end] === '?' && !/^(?:can|could|would|will) you\b/.test(norm)) {
+    add({
+      kind: 'constraint',
+      label: `Open question from client: ${wholeText}`,
+      status: 'unclear',
+      owner: 'client',
+      subject: 'question',
+      reason: 'A question is not an instruction. Answer it before adding scope.',
+    })
+    return out
+  }
+
+  const platform = PLATFORM.exec(text)
+
+  const supply = SUPPLY.exec(norm)
+  const delivers = /\b(?:selected logo|final pdf|svg and png|export)\b/.test(norm)
+  if (supply && !delivers && q.owner !== 'unknown') {
+    const group = supply[1] ?? ''
+    const at = supply.index + supply[0].length - group.length
+    const item = text.slice(at, at + group.length).replace(/\s+(?:for|by|before|on)\s+.*$/i, '').trim()
+    if (item) {
+      add({
+        kind: 'input',
+        label: q.owner === 'client' ? `Client supplies ${item}` : q.owner === 'builder' ? `Builder supplies ${item}` : item,
+        status: q.ownerAmbiguous || q.isTentative || q.isConditional ? 'unclear' : 'confirmed',
+        owner: q.owner,
+        polarity: q.isExclusion ? 'negative' : 'positive',
+        subject: item.toLowerCase().slice(0, 120),
+        reason: q.ownerAmbiguous
+          ? 'Ownership phrasing is ambiguous and needs confirmation.'
+          : q.owner === 'client'
+            ? 'Client dependency stated explicitly.'
+            : 'Builder supply responsibility stated explicitly.',
+      })
+      return out
+    }
+  }
+
+  const work: Point[] = []
+  const addWork = (draft: Omit<Draft, 'spans' | 'reason'> & { spans?: Span[]; reason?: string }) => {
+    const excluded = draft.polarity === 'negative'
+    const base: Draft = { spans: [whole], reason: 'Explicit requested work.', ...draft }
+    if (excluded) {
+      base.kind = 'exclusion'
+      base.owner = 'shared'
+      base.modality = 'negative'
+      base.condition = null
+      base.reason = 'Confirmed exclusion stated in the request.'
+    }
+    if (q.isTentative || q.isConditional) {
+      base.status = 'unclear'
+      base.label = wholeText
+      base.modality = q.modality
+      base.condition = q.condition
+      base.spans = [whole]
+      base.reason = q.isTentative
+        ? 'Tentative phrasing. Confirm whether this is in scope.'
+        : 'Conditional request. Keep the condition explicit.'
+    }
+    work.push(makePoint(deps, q, base))
+  }
+
+  const names = listPageNames(text)
+  const proofread = /\bproofread\b/.test(norm)
+  const repair = REPAIR.test(norm)
+
+  if (proofread) {
+    const pages = count(`(${NUM})\\s+pages?`)
+    addWork({
+      kind: 'task',
+      label: pages ? `Proofread ${pages.value} pages (report)` : wholeText,
+      quantity: pages ? String(pages.value) : null,
+      unit: pages ? 'pages' : null,
+      subject: 'proofread',
+    })
+  }
+
+  const site = SITE.exec(norm)
+  if (site && !repair && !background) {
+    const negated = isNegatedMention(norm, site.index, site.index + site[0].length)
+    if (!negated) {
+      const described = /\b(?:(?:salon|portfolio)\s+)?(?:landing page|homepage|web ?site|web app|site)\b/i.exec(text)
+      addWork({
+        kind: 'task',
+        label: /\bsalon\b/.test(norm)
+          ? 'Salon website'
+          : /\bportfolio\b/.test(norm)
+            ? 'Portfolio website'
+            : /\blanding page\b/.test(norm)
+              ? 'Landing page'
+              : 'Website build',
+        spans: described ? [phrase(described.index, described[0].length)] : [whole],
+        phase: q.phase ?? 'launch',
+        subject: 'website',
+        reason: 'Website deliverable requested explicitly.',
+      })
+    } else if (/\bno\s+(?:new\s+)?(?:web ?site|landing page)\b/.test(norm)) {
+      addWork({ kind: 'exclusion', label: wholeText, polarity: 'negative', subject: 'website' })
+    }
+  }
+
+  const mentions = FEATURES.flatMap((feature) => {
+    const m = feature.pattern.exec(norm)
+    if (!m || names.some((n) => normalizeText(n) === m[0])) return []
+    return [{ ...feature, index: m.index, length: m[0].length, negated: isNegatedMention(norm, m.index, m.index + m[0].length) }]
+  })
+  const single = mentions.length === 1 && work.length === 0
+  for (const f of mentions) {
+    if (repair && !f.negated) continue
+    const appointment = f.subject === 'booking' && /\brequest an appointment\b/.test(norm)
+    const keepClause = f.negated ? single : single && f.subject !== 'booking' && !q.phase
+    addWork({
+      kind: 'task',
+      label: keepClause ? wholeText : appointment ? 'Customer appointment request' : f.negated ? `No ${f.label.toLowerCase()}` : f.label,
+      spans: keepClause ? [whole] : [phrase(f.index, f.length)],
+      polarity: f.negated ? 'negative' : 'positive',
+      phase: q.phase ?? (f.subject === 'booking' ? 'launch' : null),
+      subject: f.subject,
+    })
+  }
+
+  if (/\b(?:staff approve|approve each request|slot unavailable|until they decide|multiple visitors can request)\b/.test(norm)) {
+    addWork({ kind: 'constraint', label: wholeText, owner: 'shared', phase: q.phase ?? 'launch', subject: 'booking_rule', reason: 'Explicit booking workflow rule.' })
+  }
+
+  const pages = count(`(${NUM})[\\s-]+(?:[a-z]+\\s+)?pages?\\b`)
+  if (!proofread && !/\breport\b/.test(norm)) {
+    const phase = q.phase ?? 'launch'
+    const listed = names.length > 0 ? `: ${names.join(', ')}` : ''
+    if (pages) {
+      const ceiling = q.bound === 'ceiling'
+      addWork({
+        kind: 'task',
+        label:
+          names.length > 0
+            ? `${ceiling ? 'Up to ' : ''}${pages.value} pages (incl. ${names.join(', ')})`
+            : ceiling
+              ? `Up to ${pages.value} pages`
+              : `${pages.value} pages (${phase})`,
+        phase,
+        condition: ceiling ? 'up to (ceiling)' : q.bound === 'lower' ? 'at least (lower bound)' : q.bound === 'approximate' ? 'approximately' : null,
+        quantity: pages.value !== null ? String(pages.value) : null,
+        unit: 'pages',
+        subject: 'pages',
+        reason: ceiling ? 'Upper limit only, not a commitment to build the maximum count.' : `Explicit page count for ${phase} phase.`,
+      })
+    } else if (names.length > 0) {
+      const closed = /\bonly\b/.test(norm)
+      addWork({
+        kind: 'task',
+        label: closed ? `Pages${listed} only` : `Pages${listed}`,
+        phase,
+        condition: closed ? 'only' : null,
+        quantity: closed ? String(names.length) : null,
+        unit: 'pages',
+        subject: 'pages',
+        reason: closed ? 'Closed page list provided explicitly.' : 'Pages named in the request.',
+      })
+    }
+  }
+
+  const reels = count(`(${NUM})\\s+(\\d+[- ]second)\\s+reels?`)
+  const clips = count(`(${NUM})\\s+(?:short\\s+)?(?:video\\s+)?clips?\\b`)
+  if (reels) {
+    addWork({
+      kind: 'task',
+      label: `${reels.value} reels (${reels.match[2]} each)`,
+      quantity: String(reels.value),
+      unit: 'reels',
+      subject: 'clips',
+      reason: 'Count and per-reel duration kept distinct.',
+    })
+  } else if (clips && !/\b(?:vertical|square) only for clip\b/.test(norm)) {
+    addWork({
+      kind: 'task',
+      label: `Edit ${clips.value} clips`,
+      condition: q.bound ? `${q.bound}` : q.condition,
+      quantity: String(clips.value),
+      unit: 'clips',
+      subject: 'clips',
+      reason: 'Explicit edited clip count.',
+    })
+  }
+
+  if (/\b(?:vertical|square) only for clip\b/.test(norm)) {
+    addWork({ kind: 'constraint', label: wholeText, quantity: '1', unit: 'export', subject: 'format_assignment', reason: 'Explicit per-clip format assignment.' })
+  } else if (/\b(?:square|vertical)\b/.test(norm) && /\b(?:exports?|needs?|formats?|versions?|deliver)\b/.test(norm)) {
+    const both = /\bsquare\b/.test(norm) && /\bvertical\b/.test(norm)
+    const each = /\b(?:every|each) (?:clip|video)\b/.test(norm)
+    addWork({
+      kind: 'task',
+      label: !both ? wholeText : each ? 'Square and vertical exports for every clip' : 'Square and vertical exports',
+      quantity: both ? '2' : '1',
+      unit: 'formats',
+      subject: 'formats',
+      reason: 'Export formats listed explicitly.',
+    })
+  }
+
+  const concepts = count(`(${NUM})\\s+(?:logo\\s+)?concepts?`)
+  const selected = /\bselected(?: concept| logo)?\b/.test(norm) && /\b(?:svg|png|two sizes|2 sizes)\b/.test(norm)
+  if (concepts) {
+    addWork({
+      kind: 'task',
+      label: `${concepts.value} logo concepts`,
+      quantity: String(concepts.value),
+      unit: 'concepts',
+      subject: 'logo',
+      reason: 'Proposed concepts kept separate from final exported concept.',
+    })
+  } else if (selected) {
+    const sizes = /\b(?:two|2) sizes\b/.test(norm)
+    addWork({
+      kind: 'task',
+      label: wholeText,
+      condition: 'selected concept only',
+      quantity: sizes ? '2' : null,
+      unit: sizes ? 'sizes' : 'formats',
+      subject: 'logo',
+      reason: 'Applies only to the chosen concept, not every proposed concept.',
+    })
+  } else if (/\bsvg\b/.test(norm) && /\bpng\b/.test(norm)) {
+    addWork({ kind: 'task', label: 'Deliver logo in SVG and PNG', unit: 'formats', subject: 'logo', reason: 'Final export formats requested explicitly.' })
+  }
+
+  const rounds = count(`(${NUM})\\s+revision\\s+rounds?`)
+  if (rounds) {
+    addWork({
+      kind: 'constraint',
+      label: `${rounds.value} revision rounds included`,
+      owner: 'shared',
+      quantity: String(rounds.value),
+      unit: 'revisions',
+      subject: 'revisions',
+      reason: 'Revision limit stated explicitly.',
+    })
+  } else if (/\bextra rounds?\b/.test(norm) && q.isConditional) {
+    work.push(
+      makePoint(deps, q, {
+        kind: 'constraint',
+        label: wholeText,
+        spans: [whole],
+        owner: 'shared',
+        modality: 'conditional',
+        condition: q.condition ?? 'requires approval',
+        subject: 'revisions',
+        reason: 'Extra rounds require prior approval.',
+      }),
+    )
+  }
+
+  if (/\bfinal pdf\b/.test(norm)) {
+    addWork({ kind: 'task', label: wholeText, unit: 'pdf', subject: 'design', reason: 'Final PDF delivery requested explicitly.' })
+  }
+
+  if (/\bchoose one\b/.test(norm)) {
+    addWork({ kind: 'constraint', label: wholeText, owner: 'client', quantity: '1', unit: 'selection', subject: 'selection', reason: 'Client selects one concept before final exports.' })
+  }
+
+  const milestoneOnly = (relative || dates.length > 0) && MILESTONE_ONLY.test(norm)
+  if (work.length === 0 && !background && !milestoneOnly) {
+    if (q.isExclusion) {
+      addWork({ kind: 'exclusion', label: wholeText, polarity: 'negative', subject: objectSubject(norm) })
+    } else if (WORK_VERB.test(norm) || NEED.test(norm) || q.isTentative) {
+      const counted = count(`\\b(${NUM})\\s+(?:[a-z]+\\s+)?([a-z]+s)\\b`)
+      addWork({
+        kind: 'task',
+        label: wholeText,
+        owner: q.owner === 'unknown' ? 'builder' : q.owner,
+        quantity: counted && !dates.length ? String(counted.value) : null,
+        unit: counted && !dates.length ? (counted.match[2] ?? null) : null,
+        subject: counted ? (WORK_VERB.exec(norm)?.[0] ?? 'work') : objectSubject(norm),
+      })
+    }
+  }
+  out.push(...work)
+
+  if (platform) {
+    add({
+      kind: 'constraint',
+      label: work.length > 0 ? text.slice(platform.index) : wholeText,
+      status: q.isTentative ? 'unclear' : 'confirmed',
+      spans: work.length > 0 ? [phrase(platform.index, text.length - platform.index)] : [whole],
+      owner: 'shared',
+      subject: 'platform',
+      reason: 'Mandatory platform or operating constraint.',
+    })
+  }
+
+  if (out.length === 0 && !background) {
+    add({
+      kind: 'constraint',
+      label: wholeText,
+      status: 'unclear',
+      owner: q.owner,
+      subject: objectSubject(norm),
+      reason: 'General note preserved for human review.',
+    })
+  }
+  return out
+}
+
+function mergeEquivalent(points: Point[]): Point[] {
+  const seen = new Map<string, Point>()
+  for (const p of points) {
+    const key = [p.kind, p.label, p.polarity, p.phase, p.status, p.quantity, p.owner].join('|').toLowerCase()
+    const prior = seen.get(key)
+    if (!prior) seen.set(key, p)
+    else if (prior.spans.length < 20) prior.spans.push(...p.spans.slice(0, 20 - prior.spans.length))
+  }
+  return Array.from(seen.values())
+}
+
 export function extractPoints(
   source: Source,
   clauses: Clause[],
   deps: EngineDeps,
 ): { points: Point[]; isNonActionable: boolean } {
-  const points: Point[] = []
   const wholeNorm = clauses.map((c) => c.normalized).join(' ')
-  if (clauses.length === 0 || isPromptInjectionOrGreeting(wholeNorm)) {
-    return { points, isNonActionable: true }
+  if (clauses.length === 0 || isPromptInjectionOrGreeting(wholeNorm) && clauses.length === 1) {
+    return { points: [], isNonActionable: true }
   }
-
-  for (const clause of clauses) {
-    if (isPromptInjectionOrGreeting(clause.normalized)) continue
-    const q = inspectQualifiers(clause.normalized)
-    const clauseSpan = makeSpan(source, clause.start, clause.end)
-
-    const vagueTerms = findVagueTerms(clause.text)
-    for (const v of vagueTerms) {
-      const span = extractPhraseSpan(source, clause, v.start, v.end - v.start)
-      points.push(
-        makePoint(deps, {
-          kind: 'style',
-          label: v.category === 'timing' ? `Timing phrase: "${v.word}"` : `Style preference: "${v.word}"`,
-          status: 'unclear',
-          spans: [span],
-          owner: 'unknown',
-          phase: q.phase,
-          polarity: 'positive',
-          modality: 'uncertain',
-          condition: null,
-          quantity: null,
-          unit: null,
-          subject: v.category === 'timing' ? 'timing' : 'style',
-          reason:
-            v.category === 'timing'
-              ? `"${v.word}" does not specify an agreed calendar date or turnaround.`
-              : `"${v.word}" is subjective and needs examples or concrete criteria.`,
-        }),
-      )
-    }
-
-    const budgetMatch = new RegExp(`((?:up to|at most|around|budget\\s+up\\s+to)?\\s*(?:₹|\\$|€|£|inr|usd)\\s*[\\d,]+(?:\\.\\d+)?)`, 'i').exec(clause.text)
-    if (budgetMatch) {
-      const span = makeSpan(source, clause.start, clause.end)
-      const conditionLabel = q.isConditional
-        ? q.condition
-        : q.bound === 'ceiling'
-          ? 'up to (ceiling)'
-          : null
-      points.push(
-        makePoint(deps, {
-          kind: 'constraint',
-          label: q.isConditional ? `Conditional budget ceiling (${budgetMatch[1]?.trim()})` : `Budget note (${budgetMatch[1]?.trim()})`,
-          status: 'confirmed',
-          spans: [span],
-          owner: 'client',
-          phase: q.phase,
-          polarity: 'positive',
-          modality: q.isConditional ? 'conditional' : 'explicit',
-          condition: conditionLabel ?? (q.bound ? `${q.bound}` : null),
-          quantity: budgetMatch[1]?.trim() ?? null,
-          unit: 'currency',
-          subject: 'budget',
-          reason: q.isConditional
-            ? 'Conditional ceiling only — not an agreed spend or quote.'
-            : 'Budget ceiling mentioned by client; not a committed invoice amount.',
-        }),
-      )
-      continue
-    }
-
-    const ownerMatch = /\b(?:we|we'll|we will|i|i'll|i will|our team|you|you'll|you will|client|developer|builder)\s+(?:will\s+)?(?:supply|provide|send|share|give)\s+(?:the\s+)?([^.;,!]+)/i.exec(clause.normalized)
-    if (ownerMatch && !/\b(?:selected logo|final pdf|svg and png|export)\b/i.test(clause.normalized)) {
-      const itemRaw = clause.text.slice(ownerMatch.index + ownerMatch[0].length - (ownerMatch[1]?.length ?? 0), ownerMatch.index + ownerMatch[0].length)
-      const item = itemRaw.trim().replace(/\s+for\s+.*$/i, '')
-      const isLogoDeliver = /\bsend\s+the\s+(?:selected\s+)?(?:logo|final)/i.test(clause.normalized)
-      if (!isLogoDeliver && item.length > 0 && q.owner !== 'unknown') {
-        points.push(
-          makePoint(deps, {
-            kind: 'input',
-            label: ownerPrefix(q.owner, item),
-            status: q.ownerAmbiguous || q.isTentative ? 'unclear' : 'confirmed',
-            spans: [clauseSpan],
-            owner: q.owner,
-            phase: q.phase,
-            polarity: q.isExclusion ? 'negative' : 'positive',
-            modality: q.modality,
-            condition: q.condition,
-            quantity: null,
-            unit: null,
-            subject: item.toLowerCase(),
-            reason:
-              q.ownerAmbiguous
-                ? 'Ownership phrasing is ambiguous and needs confirmation.'
-                : q.owner === 'client'
-                  ? 'Client dependency stated explicitly.'
-                  : 'Builder supply responsibility stated explicitly.',
-          }),
-        )
-        continue
-      }
-    }
-
-    const extractedFromClause = extractDomainClauses(source, clause, clauseSpan, q, deps)
-    if (extractedFromClause.length > 0) {
-      points.push(...extractedFromClause.map((point): Point => {
-        if (!q.isTentative && !q.isConditional) return point
-        return { ...point, label: clause.text, status: 'unclear', modality: q.modality, condition: q.condition }
-      }))
-      const dateMatchInDomain = DATE_REGEX.exec(clause.text)
-      if (dateMatchInDomain && !extractedFromClause.some((p) => p.kind === 'date')) {
-        const milestone = detectMilestone(clause.normalized)
-        const labelMap: Record<string, string> = {
-          first_cut: `First cut by ${dateMatchInDomain[0]}`,
-          draft: `Draft milestone: ${dateMatchInDomain[0]}`,
-          final: `Final deadline: ${dateMatchInDomain[0]}`,
-          launch: `Launch target: ${dateMatchInDomain[0]}`,
-          milestone: `Date noted: ${dateMatchInDomain[0]}`,
-        }
-        const dateSpan = extractPhraseSpan(source, clause, dateMatchInDomain.index, dateMatchInDomain[0].length)
-        points.push(
-          makePoint(deps, {
-            kind: 'date',
-            label: labelMap[milestone] ?? `Date noted: ${dateMatchInDomain[0]}`,
-            status: q.isTentative || q.isConditional ? 'unclear' : 'confirmed',
-            spans: [dateSpan],
-            owner: 'shared',
-            phase: milestone,
-            polarity: 'positive',
-            modality: q.modality,
-            condition: q.condition,
-            quantity: dateMatchInDomain[0].toLowerCase(),
-            unit: 'date',
-            subject: `date:${milestone}`,
-            reason: 'Date preserved without inventing a year or timezone.',
-          }),
-        )
-      }
-      continue
-    }
-
-    const relDateMatch = /(\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+days?\s+after\s+[a-z]+)/i.exec(clause.text)
-    if (relDateMatch) {
-      points.push(
-        makePoint(deps, {
-          kind: 'date',
-          label: `Relative milestone: ${clause.text}`,
-          status: 'confirmed',
-          spans: [clauseSpan],
-          owner: 'shared',
-          phase: detectMilestone(clause.normalized),
-          polarity: 'positive',
-          modality: 'conditional',
-          condition: relDateMatch[1] ?? 'after approval',
-          quantity: relDateMatch[1] ?? null,
-          unit: 'relative_date',
-          subject: 'date',
-          reason: 'Trigger-based milestone preserved verbatim without inventing a calendar date.',
-        }),
-      )
-      continue
-    }
-
-    const dateMatch = DATE_REGEX.exec(clause.text)
-    if (dateMatch) {
-      const milestone = detectMilestone(clause.normalized)
-      const labelMap: Record<string, string> = {
-        first_cut: `First cut by ${dateMatch[0]}`,
-        draft: `Draft milestone: ${dateMatch[0]}`,
-        final: `Final deadline: ${dateMatch[0]}`,
-        launch: `Launch target: ${dateMatch[0]}`,
-        milestone: `Date noted: ${dateMatch[0]}`,
-      }
-      points.push(
-        makePoint(deps, {
-          kind: 'date',
-          label: labelMap[milestone] ?? clause.text,
-          status: 'confirmed',
-          spans: [clauseSpan],
-          owner: 'shared',
-          phase: milestone,
-          polarity: 'positive',
-          modality: 'explicit',
-          condition: null,
-          quantity: dateMatch[0].toLowerCase(),
-          unit: 'date',
-          subject: `date:${milestone}`,
-          reason: 'Date preserved without inventing a year or timezone.',
-        }),
-      )
-      continue
-    }
-
-    if (q.isExclusion) {
-      points.push(
-        makePoint(deps, {
-          kind: 'exclusion',
-          label: clause.text,
-          status: 'confirmed',
-          spans: [clauseSpan],
-          owner: 'shared',
-          phase: q.phase,
-          polarity: 'negative',
-          modality: 'negative',
-          condition: null,
-          quantity: null,
-          unit: null,
-          subject: normalizeSubject(clause.normalized),
-          reason: 'Confirmed exclusion stated in the request.',
-        }),
-      )
-      continue
-    }
-
-    if (q.isTentative) {
-      points.push(
-        makePoint(deps, {
-          kind: 'task',
-          label: clause.text,
-          status: 'unclear',
-          spans: [clauseSpan],
-          owner: q.owner,
-          phase: q.phase,
-          polarity: 'positive',
-          modality: 'uncertain',
-          condition: q.condition,
-          quantity: null,
-          unit: null,
-          subject: normalizeSubject(clause.normalized),
-          reason: 'Tentative phrasing — confirm whether this is in scope.',
-        }),
-      )
-      continue
-    }
-
-    if (/\b(?:build|design|create|edit|deliver|send|include|add|redesign|launch|publish|integrate|proofread|prepare|export)\b/i.test(clause.normalized)) {
-      points.push(
-        makePoint(deps, {
-          kind: 'task',
-          label: clause.text,
-          status: q.isConditional ? 'unclear' : 'confirmed',
-          spans: [clauseSpan],
-          owner: q.owner === 'unknown' ? 'builder' : q.owner,
-          phase: q.phase,
-          polarity: 'positive',
-          modality: q.modality,
-          condition: q.condition,
-          quantity: null,
-          unit: null,
-          subject: normalizeSubject(clause.normalized),
-          reason: q.isConditional
-            ? 'Conditional request — keep the condition explicit.'
-            : 'Explicit requested work.',
-        }),
-      )
-    } else if (vagueTerms.length === 0) {
-      points.push(
-        makePoint(deps, {
-          kind: 'constraint',
-          label: clause.text,
-          status: 'unclear',
-          spans: [clauseSpan],
-          owner: q.owner,
-          phase: q.phase,
-          polarity: 'positive',
-          modality: q.modality,
-          condition: q.condition,
-          quantity: null,
-          unit: null,
-          subject: normalizeSubject(clause.normalized),
-          reason: 'General note preserved for human review.',
-        }),
-      )
-    }
-  }
-
-  return { points, isNonActionable: false }
-}
-
-function normalizeSubject(norm: string): string {
-  if (/\b(?:booking|appointment|reservation)\b/.test(norm)) return 'booking'
-  if (/\b(?:payments?|checkout|stripe|razorpay)\b/.test(norm)) return 'payments'
-  if (/\b(?:captions?|subtitles?)\b/.test(norm)) return 'captions'
-  if (/\b(?:filming|shoot)\b/.test(norm)) return 'filming'
-  if (/\b(?:source files?|editable|project file)\b/.test(norm)) return 'source_files'
-  if (/\b(?:blog)\b/.test(norm)) return 'blog'
-  if (/\b(?:rewrite|rewriting)\b/.test(norm)) return 'rewrite'
-  if (/\b(?:animation|animate)\b/.test(norm)) return 'animation'
-  if (/\b(?:logo)\b/.test(norm)) return 'logo'
-  if (/\b(?:website|landing page|site)\b/.test(norm)) return 'website'
-  if (/\b(?:pages?)\b/.test(norm)) return 'pages'
-  if (/\b(?:clips?|reels?|videos?)\b/.test(norm)) return 'clips'
-  return 'general'
-}
-
-function extractDomainClauses(
-  source: Source,
-  clause: Clause,
-  clauseSpan: Span,
-  q: ReturnType<typeof inspectQualifiers>,
-  deps: EngineDeps,
-): Point[] {
-  const out: Point[] = []
-  const norm = clause.normalized
-  const text = clause.text
-
-  if (/\bproofread\b/.test(norm)) {
-    const numMatch = new RegExp(`(${NUMBER_TOKEN})\\s+pages?`, 'i').exec(norm)
-    const count = numMatch ? parseNumberToken(numMatch[1] ?? '') : null
-    out.push(
-      makePoint(deps, {
-        kind: 'task',
-        label: count !== null ? `Proofread ${count} pages (report)` : text,
-        status: 'confirmed',
-        spans: [clauseSpan],
-        owner: 'builder',
-        phase: q.phase,
-        polarity: 'positive',
-        modality: 'explicit',
-        condition: null,
-        quantity: count !== null ? String(count) : null,
-        unit: count !== null ? 'pages' : null,
-        subject: 'proofread',
-        reason: 'Explicit proofreading task; report pages do not trigger website rules.',
-      }),
-    )
-    return out
-  }
-
-  if (/\b(?:website|landing page)\b/.test(norm) && !q.isExclusion) {
-    const siteMatch = /\b(?:[a-z]+\s+)?(?:salon\s+)?(?:website|landing page)\b/i.exec(text)
-    const siteSpan = siteMatch ? extractPhraseSpan(source, clause, siteMatch.index, siteMatch[0].length) : clauseSpan
-    out.push(
-      makePoint(deps, {
-        kind: 'task',
-        label: /\bsalon\b/.test(norm) ? 'Salon website' : 'Website build',
-        status: q.isTentative ? 'unclear' : 'confirmed',
-        spans: [siteSpan],
-        owner: 'builder',
-        phase: q.phase ?? 'launch',
-        polarity: 'positive',
-        modality: q.modality,
-        condition: q.condition,
-        quantity: null,
-        unit: null,
-        subject: 'website',
-        reason: 'Website deliverable requested explicitly.',
-      }),
-    )
-    if (/\bonline booking\b/.test(norm)) {
-      const bm = /\bonline booking\b/i.exec(text)
-      const bSpan = bm ? extractPhraseSpan(source, clause, bm.index, bm[0].length) : clauseSpan
-      out.push(
-        makePoint(deps, {
-          kind: 'task',
-          label: 'Online booking',
-          status: 'confirmed',
-          spans: [bSpan],
-          owner: 'builder',
-          phase: q.phase ?? 'launch',
-          polarity: 'positive',
-          modality: 'explicit',
-          condition: null,
-          quantity: null,
-          unit: null,
-          subject: 'booking',
-          reason: 'Online booking requested, though confirmation rule is not specified.',
-        }),
-      )
-    }
-    return out
-  }
-
-  if (/\b(?:booking|appointment|reservation)\b/.test(norm)) {
-    const bm = /\b(?:online\s+booking|request\s+an\s+appointment|booking|appointment|reservation)\b/i.exec(text)
-    const bSpan = bm ? extractPhraseSpan(source, clause, bm.index, bm[0].length) : clauseSpan
-    if (q.isExclusion) {
-      const textStartMatch = /[A-Za-z0-9]/.exec(text)
-      const cleanStart = textStartMatch ? textStartMatch.index : 0
-      const exclSpan = cleanStart > 0 ? makeSpan(source, clause.start + cleanStart, clause.end) : clauseSpan
-      const exclLabel = text.slice(cleanStart)
-      out.push(
-        makePoint(deps, {
-          kind: 'exclusion',
-          label: exclLabel,
-          status: 'confirmed',
-          spans: [exclSpan],
-          owner: 'shared',
-          phase: q.phase ?? 'launch',
-          polarity: 'negative',
-          modality: 'negative',
-          condition: null,
-          quantity: null,
-          unit: null,
-          subject: 'booking',
-          reason: 'Booking explicitly excluded for this phase.',
-        }),
-      )
-    } else if (q.isTentative) {
-      out.push(
-        makePoint(deps, {
-          kind: 'task',
-          label: text,
-          status: 'unclear',
-          spans: [clauseSpan],
-          owner: 'builder',
-          phase: q.phase ?? 'later',
-          polarity: 'positive',
-          modality: 'uncertain',
-          condition: null,
-          quantity: null,
-          unit: null,
-          subject: 'booking',
-          reason: 'Tentative booking request — do not commit to current scope.',
-        }),
-      )
-    } else {
-      out.push(
-        makePoint(deps, {
-          kind: 'task',
-          label: /\brequest an appointment\b/.test(norm) ? 'Customer appointment request' : 'Online booking',
-          status: 'confirmed',
-          spans: [bSpan],
-          owner: 'builder',
-          phase: q.phase ?? 'launch',
-          polarity: 'positive',
-          modality: 'explicit',
-          condition: null,
-          quantity: null,
-          unit: null,
-          subject: 'booking',
-          reason: 'Explicit booking capability requested.',
-        }),
-      )
-    }
-    return out
-  }
-
-  if (/\b(?:staff approve|approve each request|slot unavailable|until they decide|multiple visitors can request)\b/.test(norm)) {
-    out.push(
-      makePoint(deps, {
-        kind: 'constraint',
-        label: text,
-        status: 'confirmed',
-        spans: [clauseSpan],
-        owner: 'shared',
-        phase: q.phase ?? 'launch',
-        polarity: 'positive',
-        modality: 'explicit',
-        condition: null,
-        quantity: null,
-        unit: null,
-        subject: 'booking_rule',
-        reason: 'Explicit booking workflow rule.',
-      }),
-    )
-    return out
-  }
-
-  if (/\b(?:payments?|checkout)\b/.test(norm)) {
-    const subject = /\bpayments?\b/.test(norm) ? 'payments' : 'checkout'
-    out.push(
-      makePoint(deps, {
-        kind: q.isExclusion ? 'exclusion' : 'task',
-        label: text,
-        status: q.isTentative ? 'unclear' : 'confirmed',
-        spans: [clauseSpan],
-        owner: q.isExclusion ? 'shared' : 'builder',
-        phase: q.phase,
-        polarity: q.isExclusion ? 'negative' : 'positive',
-        modality: q.modality,
-        condition: q.condition,
-        quantity: null,
-        unit: null,
-        subject,
-        reason: q.isExclusion ? 'Explicit commerce exclusion.' : 'Explicit commerce requirement.',
-      }),
-    )
-    return out
-  }
-
-  const pageMatch = new RegExp(`(${NUMBER_TOKEN})\\s+pages?`, 'i').exec(norm)
-  if (pageMatch && !/\breport\b/.test(norm)) {
-    const count = parseNumberToken(pageMatch[1] ?? '')
-    const phase = q.phase ?? 'launch'
-    const isCeiling = q.bound === 'ceiling'
-    const namedPages = /\bhome\b/.test(norm) && /\bcontact\b/.test(norm)
-    out.push(
-      makePoint(deps, {
-        kind: 'task',
-        label: namedPages
-          ? isCeiling
-            ? `Up to ${count} pages (incl. Home and Contact)`
-            : `${count} pages (incl. Home and Contact)`
-          : isCeiling
-            ? `Up to ${count} pages`
-            : `${count} pages (${phase})`,
-        status: 'confirmed',
-        spans: [clauseSpan],
-        owner: 'builder',
-        phase,
-        polarity: 'positive',
-        modality: 'explicit',
-        condition: isCeiling ? 'up to (ceiling)' : null,
-        quantity: count !== null ? String(count) : null,
-        unit: 'pages',
-        subject: 'pages',
-        reason: isCeiling
-          ? 'Upper limit only — not a commitment to build the maximum count.'
-          : `Explicit page count for ${phase} phase.`,
-      }),
-    )
-    return out
-  }
-
-  if (/\bonly\s+home\s+and\s+contact\b/.test(norm)) {
-    out.push(
-      makePoint(deps, {
-        kind: 'task',
-        label: 'Pages: Home and Contact only',
-        status: 'confirmed',
-        spans: [clauseSpan],
-        owner: 'builder',
-        phase: q.phase ?? 'launch',
-        polarity: 'positive',
-        modality: 'explicit',
-        condition: 'only',
-        quantity: '2',
-        unit: 'pages',
-        subject: 'pages',
-        reason: 'Closed launch page list provided explicitly.',
-      }),
-    )
-    return out
-  }
-
-  const reelMatch = new RegExp(`(${NUMBER_TOKEN})\\s+(\\d+[- ]second)\\s+reels?`, 'i').exec(norm)
-  if (reelMatch) {
-    const count = parseNumberToken(reelMatch[1] ?? '')
-    out.push(
-      makePoint(deps, {
-        kind: 'task',
-        label: `${count ?? reelMatch[1]} reels (${reelMatch[2]} each)`,
-        status: 'confirmed',
-        spans: [clauseSpan],
-        owner: 'builder',
-        phase: q.phase,
-        polarity: 'positive',
-        modality: 'explicit',
-        condition: null,
-        quantity: count !== null ? String(count) : null,
-        unit: 'reels',
-        subject: 'clips',
-        reason: 'Count and per-reel duration kept distinct.',
-      }),
-    )
-    return out
-  }
-
-  const clipMatch = new RegExp(`(${NUMBER_TOKEN})\\s+clips?`, 'i').exec(norm)
-  if (clipMatch && !/\bvertical only for clip|\bsquare only for clip/.test(norm)) {
-    const count = parseNumberToken(clipMatch[1] ?? '')
-    out.push(
-      makePoint(deps, {
-        kind: 'task',
-        label: `Edit ${count ?? clipMatch[1]} clips`,
-        status: 'confirmed',
-        spans: [clauseSpan],
-        owner: 'builder',
-        phase: q.phase,
-        polarity: 'positive',
-        modality: 'explicit',
-        condition: null,
-        quantity: count !== null ? String(count) : null,
-        unit: 'clips',
-        subject: 'clips',
-        reason: 'Explicit edited clip count.',
-      }),
-    )
-    return out
-  }
-
-  if (/\b(?:vertical only for clip|square only for clip)\b/.test(norm)) {
-    out.push(
-      makePoint(deps, {
-        kind: 'constraint',
-        label: text,
-        status: 'confirmed',
-        spans: [clauseSpan],
-        owner: 'builder',
-        phase: q.phase,
-        polarity: 'positive',
-        modality: 'explicit',
-        condition: null,
-        quantity: '1',
-        unit: 'export',
-        subject: 'format_assignment',
-        reason: 'Explicit per-clip format assignment.',
-      }),
-    )
-    return out
-  }
-
-  if (/\b(?:square|vertical)\b/.test(norm) && /\bexport|need\b/.test(norm)) {
-    const hasBothFormats = /\bsquare\b/.test(norm) && /\bvertical\b/.test(norm)
-    out.push(
-      makePoint(deps, {
-        kind: 'task',
-        label: !hasBothFormats ? text : /\bfor every clip|for each clip\b/.test(norm)
-          ? 'Square and vertical exports for every clip'
-          : 'Square and vertical exports',
-        status: 'confirmed',
-        spans: [clauseSpan],
-        owner: 'builder',
-        phase: q.phase,
-        polarity: 'positive',
-        modality: 'explicit',
-        condition: null,
-        quantity: hasBothFormats ? '2' : '1',
-        unit: 'formats',
-        subject: 'formats',
-        reason: 'Export formats listed explicitly.',
-      }),
-    )
-    return out
-  }
-
-  const conceptMatch = new RegExp(`(${NUMBER_TOKEN})\\s+(?:logo\\s+)?concepts?`, 'i').exec(norm)
-  if (conceptMatch) {
-    const count = parseNumberToken(conceptMatch[1] ?? '')
-    out.push(
-      makePoint(deps, {
-        kind: 'task',
-        label: `${count ?? conceptMatch[1]} logo concepts`,
-        status: 'confirmed',
-        spans: [clauseSpan],
-        owner: 'builder',
-        phase: q.phase,
-        polarity: 'positive',
-        modality: 'explicit',
-        condition: null,
-        quantity: count !== null ? String(count) : null,
-        unit: 'concepts',
-        subject: 'logo',
-        reason: 'Proposed concepts kept separate from final exported concept.',
-      }),
-    )
-    return out
-  }
-
-  if (/\bselected(?: concept| logo)?\b/.test(norm) && /\b(?:svg|png|two sizes|2 sizes)\b/.test(norm)) {
-    out.push(
-      makePoint(deps, {
-        kind: 'task',
-        label: text,
-        status: 'confirmed',
-        spans: [clauseSpan],
-        owner: 'builder',
-        phase: q.phase,
-        polarity: 'positive',
-        modality: 'explicit',
-        condition: 'selected concept only',
-        quantity: /\btwo sizes|2 sizes\b/.test(norm) ? '2' : null,
-        unit: /\btwo sizes|2 sizes\b/.test(norm) ? 'sizes' : 'formats',
-        subject: 'logo',
-        reason: 'Applies only to the chosen concept, not every proposed concept.',
-      }),
-    )
-    return out
-  }
-
-  if (/\bsvg\b/.test(norm) && /\bpng\b/.test(norm)) {
-    out.push(
-      makePoint(deps, {
-        kind: 'task',
-        label: 'Deliver logo in SVG and PNG',
-        status: 'confirmed',
-        spans: [clauseSpan],
-        owner: 'builder',
-        phase: q.phase,
-        polarity: 'positive',
-        modality: 'explicit',
-        condition: null,
-        quantity: null,
-        unit: 'formats',
-        subject: 'logo',
-        reason: 'Final export formats requested explicitly.',
-      }),
-    )
-    return out
-  }
-
-  const revMatch = new RegExp(`(${NUMBER_TOKEN})\\s+revision\\s+rounds?`, 'i').exec(norm)
-  if (revMatch) {
-    const count = parseNumberToken(revMatch[1] ?? '')
-    out.push(
-      makePoint(deps, {
-        kind: 'constraint',
-        label: `${count ?? revMatch[1]} revision rounds included`,
-        status: 'confirmed',
-        spans: [clauseSpan],
-        owner: 'shared',
-        phase: q.phase,
-        polarity: 'positive',
-        modality: 'explicit',
-        condition: null,
-        quantity: count !== null ? String(count) : null,
-        unit: 'revisions',
-        subject: 'revisions',
-        reason: 'Revision limit stated explicitly.',
-      }),
-    )
-    return out
-  }
-
-  if (/\bextra rounds?\b/.test(norm) && q.isConditional) {
-    out.push(
-      makePoint(deps, {
-        kind: 'constraint',
-        label: text,
-        status: 'confirmed',
-        spans: [clauseSpan],
-        owner: 'shared',
-        phase: q.phase,
-        polarity: 'positive',
-        modality: 'conditional',
-        condition: q.condition ?? 'requires approval',
-        quantity: null,
-        unit: null,
-        subject: 'revisions',
-        reason: 'Extra rounds require prior approval.',
-      }),
-    )
-    return out
-  }
-
-  if (/\b(?:final pdf)\b/.test(norm)) {
-    out.push(
-      makePoint(deps, {
-        kind: 'task',
-        label: text,
-        status: 'confirmed',
-        spans: [clauseSpan],
-        owner: 'builder',
-        phase: q.phase,
-        polarity: 'positive',
-        modality: 'explicit',
-        condition: null,
-        quantity: null,
-        unit: 'pdf',
-        subject: 'design',
-        reason: 'Final PDF delivery requested explicitly.',
-      }),
-    )
-    return out
-  }
-
-  if (/\b(?:source files?|editable project file|editable files?)\b/.test(norm)) {
-    out.push(
-      makePoint(deps, {
-        kind: q.isExclusion ? 'exclusion' : 'task',
-        label: text,
-        status: q.isTentative ? 'unclear' : 'confirmed',
-        spans: [clauseSpan],
-        owner: q.isExclusion ? 'shared' : 'builder',
-        phase: q.phase,
-        polarity: q.isExclusion ? 'negative' : 'positive',
-        modality: q.modality,
-        condition: q.condition,
-        quantity: null,
-        unit: null,
-        subject: 'source_files',
-        reason: q.isExclusion
-          ? 'Editable project/source file excluded.'
-          : 'Tentative request for source files.',
-      }),
-    )
-    return out
-  }
-
-  if (/\bfilming\b/.test(norm)) {
-    out.push(
-      makePoint(deps, {
-        kind: q.isExclusion ? 'exclusion' : 'task',
-        label: text,
-        status: 'confirmed',
-        spans: [clauseSpan],
-        owner: q.isExclusion ? 'shared' : 'builder',
-        phase: q.phase,
-        polarity: q.isExclusion ? 'negative' : 'positive',
-        modality: q.modality,
-        condition: null,
-        quantity: null,
-        unit: null,
-        subject: 'filming',
-        reason: q.isExclusion ? 'Filming excluded from scope.' : 'Filming explicitly included as a task.',
-      }),
-    )
-    return out
-  }
-
-  if (/\bcaptions?\b/.test(norm) && q.isExclusion) {
-    out.push(
-      makePoint(deps, {
-        kind: 'exclusion',
-        label: text,
-        status: 'confirmed',
-        spans: [clauseSpan],
-        owner: 'shared',
-        phase: q.phase,
-        polarity: 'negative',
-        modality: 'negative',
-        condition: null,
-        quantity: null,
-        unit: null,
-        subject: 'captions',
-        reason: 'Captions excluded from deliverables.',
-      }),
-    )
-    return out
-  }
-
-  if (/\b(?:rewrite|rewriting)\b/.test(norm) && q.isExclusion) {
-    out.push(
-      makePoint(deps, {
-        kind: 'exclusion',
-        label: text,
-        status: 'confirmed',
-        spans: [clauseSpan],
-        owner: 'shared',
-        phase: q.phase,
-        polarity: 'negative',
-        modality: 'negative',
-        condition: null,
-        quantity: null,
-        unit: null,
-        subject: 'rewrite',
-        reason: 'Rewriting explicitly excluded.',
-      }),
-    )
-    return out
-  }
-
-  if (/\bchoose one\b/.test(norm)) {
-    out.push(
-      makePoint(deps, {
-        kind: 'constraint',
-        label: text,
-        status: 'confirmed',
-        spans: [clauseSpan],
-        owner: 'client',
-        phase: q.phase,
-        polarity: 'positive',
-        modality: 'explicit',
-        condition: null,
-        quantity: '1',
-        unit: 'selection',
-        subject: 'selection',
-        reason: 'Client selects one concept before final exports.',
-      }),
-    )
-    return out
-  }
-
-  return out
+  const points = clauses
+    .filter((c) => !isPromptInjectionOrGreeting(c.normalized))
+    .flatMap((c) => clauseDrafts(source, c, inspectQualifiers(c.normalized), deps))
+  return { points: mergeEquivalent(points), isNonActionable: points.length === 0 }
 }

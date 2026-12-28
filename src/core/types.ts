@@ -98,8 +98,48 @@ export interface ManualReply {
   text: string
   prediction: string
   comparison: 'same' | 'different' | 'still_open'
-  origin: 'Entered by reviewer'
+  origin: 'Entered by reviewer' | 'Received by link'
   createdAt: string
+  question?: string
+  roomId?: string
+}
+
+export type AnswerDestination = 'deliverable' | 'input' | 'constraint' | 'exclusion'
+
+export interface Application {
+  id: string
+  replyId: string
+  decisionId: string
+  addedPointIds: string[]
+  supersededPointIds: string[]
+  calculationIds: string[]
+  clearedTicks: string[]
+  toggledDecisionIds: string[]
+  addedDecisionIds: string[]
+  appliedAt: string
+}
+
+export interface ProposalResponse {
+  id: string
+  versionId: string
+  roomId: string
+  decision: 'agrees' | 'changes'
+  reason: string
+  respondedAt: string
+}
+
+export interface DeliveryDraft {
+  previewUrl: string
+  reviewSteps: string
+  notes: string
+  checkIds: string[]
+}
+
+export interface Drafts {
+  brief?: { text: string; baseText: string }
+  agreement?: Record<string, Partial<AgreementTerms>>
+  delivery?: Record<string, DeliveryDraft>
+  replies?: Record<string, string>
 }
 
 export interface DependencyItem {
@@ -138,6 +178,7 @@ export interface AgreementVersion {
   evidenceRefs: string[]
   supportingExcerpts?: { id: string; label: string; exact: string }[]
   acknowledgedAt: string | null
+  basis?: string
 }
 
 export interface DeliveryAttempt {
@@ -176,6 +217,10 @@ export interface Session {
   deliveryAttempts: DeliveryAttempts
   selectedPointId: string | null
   activeFilter: StatusFilter
+  applications?: Application[]
+  proposalResponses?: ProposalResponse[]
+  backgroundStarts?: number[]
+  drafts?: Drafts
 }
 
 export type DeliveryAttempts = DeliveryAttempt[]

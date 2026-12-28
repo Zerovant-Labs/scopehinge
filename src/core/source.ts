@@ -28,7 +28,10 @@ export function normalizeText(text: string): string {
     .replace(/[\u2018\u2019\u201B\u2032]/g, "'")
     .replace(/[\u201C\u201D\u201F\u2033]/g, '"')
     .replace(/[\u2013\u2014]/g, '-')
-    .toLowerCase()
+    .replace(/[^]/g, (ch) => {
+      const lower = ch.toLowerCase()
+      return lower.length === ch.length ? lower : ch
+    })
 }
 
 export function parseNumberToken(token: string): number | null {
@@ -128,7 +131,7 @@ export function locateSpanForRender(raw: string, span: Span): { start: number; e
 
 function isAbbreviationBeforeDot(text: string, dotIndex: number): boolean {
   const before = text.slice(Math.max(0, dotIndex - 6), dotIndex).toLowerCase()
-  return /(?:^|\s)(?:mr|mrs|ms|dr|st|vs|etc|e\.g|i\.e|no|fig|approx)$/.test(before)
+  return /(?:^|\s)(?:mr|mrs|ms|dr|st|vs|etc|e\.g|i\.e|no|fig|approx|rs|incl)$/.test(before)
 }
 
 export function segment(raw: string): Clause[] {
@@ -195,7 +198,7 @@ export function segment(raw: string): Clause[] {
 }
 
 function splitContrastAndActor(slice: string, offset: number): Array<{ start: number; end: number }> {
-  const splitRegex = /(?:,\s+|\s+)(?:but|however)\s+|,\s+(?=(?:we|we'll|we will|i|i'll|i will|you|you'll|you will)\s+(?:supply|provide|send|need|want|exclude|include)\b)/gi
+  const splitRegex = /(?:,\s+|\s+)(?:but|however)\s+|\s+and\s+(?=(?:we|i|you)(?:'ll| will)?\s+(?:supply|provide|send)\b)|,\s+(?=(?:we|we'll|we will|i|i'll|i will|you|you'll|you will)\s+(?:supply|provide|send|need|want|exclude|include)\b)/gi
   const norm = normalizeText(slice)
   const parts: Array<{ start: number; end: number }> = []
   let last = 0

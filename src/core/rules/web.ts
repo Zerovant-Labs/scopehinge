@@ -1,74 +1,60 @@
+import { listPageNames } from '../extract.ts'
 import type { Decision, EngineDeps, Point } from '../types.ts'
 
 export function buildWebDecisions(points: Point[], deps: EngineDeps): Decision[] {
-  const positivePoints = points.filter((p) => p.polarity === 'positive' && p.phase !== 'later')
-  const isReportTask = points.some((p) => /\bproofread|report\b/i.test(p.label))
-  const pagePoints = positivePoints.filter((p) => p.subject === 'pages' || p.unit === 'pages')
-  const webTask = positivePoints.find(
-    (p) => p.kind === 'task' && (p.subject === 'website' || /\bwebsite|landing page|site\b/i.test(p.label)),
-  ) ?? pagePoints[0]
-  if (!webTask || isReportTask) return []
+  const positive = points.filter((p) => p.polarity === 'positive' && p.phase !== 'later' && p.modality !== 'uncertain')
+  const pagePoints = positive.filter((p) => p.subject === 'pages')
+  const webTask = positive.find((p) => p.kind === 'task' && p.subject === 'website') ?? pagePoints[0]
+  if (!webTask || points.some((p) => p.subject === 'proofread')) return []
   const decisions: Decision[] = []
-  const allText = points.map((p) => `${p.label} ${p.spans.map((s) => s.exact).join(' ')}`).join(' ').toLowerCase()
-  const hasOnlyClosedList = /\bonly\s+[a-z][a-z\s,&]+(?:and\s+[a-z]+)\b/i.test(allText) && pagePoints.some((p) => /\bhome\b/i.test(p.label) && /\bcontact\b/i.test(p.label))
-  const hasConflictOnPages = points.some((p) => p.subject === 'pages' && p.status === 'unclear' && /conflict/i.test(p.reason))
-  const exactFiveWithTwoNamed = pagePoints.find(
-    (p) =>
-      p.quantity === '5' &&
-      p.condition === null &&
-      !/up to|at most/i.test(p.spans.map((s) => s.exact).join(' ')) &&
-      /\bhome\b/i.test(allText) &&
-      /\bcontact\b/i.test(allText),
-  )
+  const ask = (field: string, point: Point, prompt: string, privateReason: string, priorityTier: number) =>
+    decisions.push({
+      id: deps.createId('dec'),
+      field,
+      pointIds: [point.id],
+      affectedTaskIds: [webTask.id],
+      prompt: prompt.slice(0, 300),
+      privateReason,
+      priorityTier,
+      sourceOrder: point.spans[0]?.start ?? 0,
+      applicable: true,
+      exampleKind: null,
+      responseIds: [],
+    })
 
-  if (!hasConflictOnPages) {
-    if (exactFiveWithTwoNamed) {
-      decisions.push({
-        id: deps.createId('dec'),
-        field: 'web.remaining_pages',
-        pointIds: [exactFiveWithTwoNamed.id],
-        affectedTaskIds: [webTask.id],
-        prompt: 'Besides Home and Contact, what are the other three pages?',
-        privateReason: 'Exact count is five with two named pages, leaving three unnamed pages to clarify before quoting.',
-        priorityTier: 2,
-        sourceOrder: exactFiveWithTwoNamed.spans[0]?.start ?? 0,
-        applicable: true,
-        exampleKind: null,
-        responseIds: [],
-      })
-    } else if (!hasOnlyClosedList) {
-      const ceilingPoint = pagePoints.find((p) => p.condition && /up to|at most|ceiling/i.test(p.condition))
-      if (ceilingPoint) {
-        decisions.push({
-          id: deps.createId('dec'),
-          field: 'web.pages',
-          pointIds: [ceilingPoint.id],
-          affectedTaskIds: [webTask.id],
-          prompt: 'Which pages do you intend to include within that limit?',
-          privateReason: 'A ceiling does not commit five pages; confirm the intended page list without assuming the maximum.',
-          priorityTier: 2,
-          sourceOrder: ceilingPoint.spans[0]?.start ?? 0,
-          applicable: true,
-          exampleKind: null,
-          responseIds: [],
-        })
-      } else if (pagePoints.length === 0) {
-        decisions.push({
-          id: deps.createId('dec'),
-          field: 'web.pages',
-          pointIds: [webTask.id],
-          affectedTaskIds: [webTask.id],
-          prompt: 'Which pages or sections should be included at launch?',
-          privateReason: 'Page count and section scope strongly determine build effort.',
-          priorityTier: 2,
-          sourceOrder: webTask.spans[0]?.start ?? 0,
-          applicable: true,
-          exampleKind: null,
-          responseIds: [],
-        })
+  const conflicted = points.some((p) => p.subject === 'pages' && p.status === 'unclear' && /conflict/i.test(p.reason))
+  const names = Array.from(
+    new Set(pagePoints.flatMap((p) => p.spans.flatMap((s) => listPageNames(s.exact)))),
+  )
+  const closed = pagePoints.some((p) => p.condition === 'only') || (names.length > 0 && pagePoints.every((p) => p.quantity === null))
+  const ceiling = pagePoints.find((p) => p.condition && /up to|ceiling/i.test(p.condition))
+  const exact = pagePoints.find((p) => p.condition === null && p.quantity !== null)
+
+  if (!conflicted && !closed) {
+    if (exact) {
+      const total = Number(exact.quantity)
+      const rest = total - names.length
+      if (rest > 0 && names.length > 0) {
+        ask(
+          'web.remaining_pages',
+          exact,
+          `Besides ${names.join(', ')}, what ${rest === 1 ? 'is the other page' : `are the other ${rest} pages`}?`,
+          'The exact page count is larger than the named list.',
+          2,
+        )
+      } else if (rest > 0) {
+        ask('web.pages', exact, `Which ${total} pages should be included at launch?`, 'A count without names leaves page scope open.', 2)
       }
+    } else if (ceiling) {
+      ask('web.pages', ceiling, 'Which pages do you intend to include within that limit?', 'A ceiling does not commit the maximum count.', 2)
+    } else {
+      ask('web.pages', webTask, 'Which pages or sections should be included at launch?', 'Page count and section scope strongly determine build effort.', 2)
     }
   }
 
+  const allText = points.flatMap((p) => p.spans.map((s) => s.exact)).join(' ')
+  if (!/\b(?:copy(?:writing)?|text|content|wording|articles)\b/i.test(allText)) {
+    ask('web.content', webTask, 'Who will write the page text, and when will it be ready?', 'Copy responsibility is a delivery dependency.', 3)
+  }
   return decisions
 }

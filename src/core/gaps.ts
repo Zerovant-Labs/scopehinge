@@ -52,12 +52,16 @@ export function generateGapsAndDecisions(
 
   const enrichedPoints = [...points]
   for (const d of ordered) {
-    if (d.field.startsWith('booking.') || d.field.startsWith('web.') || d.field === 'video.format_assignment' || d.field.startsWith('design.export_') || d.field.startsWith('design.source_') || d.field === 'general.scope_missing') {
+    d.pointIds = d.pointIds.slice(0, 19)
+    d.affectedTaskIds = d.affectedTaskIds.slice(0, 30)
+    if (d.field.startsWith('booking.') || d.field.startsWith('web.') || d.field === 'video.format_assignment' || d.field.startsWith('design.export_') || d.field.startsWith('design.source_') || d.field === 'general.scope_missing' || d.field === 'general.acceptance') {
       const labelMap: Record<string, string> = {
         'booking.behaviour': 'Booking confirmation rule',
         'booking.pending_slot': 'Pending slot hold rule',
         'web.pages': 'Launch page list',
-        'web.remaining_pages': 'Remaining 3 page names',
+        'web.remaining_pages': 'Remaining page names',
+        'web.content': 'Page text responsibility',
+        'general.acceptance': 'Acceptance criteria',
         'video.format_assignment': 'Export format per clip',
         'design.export_sizes': 'Selected concept export sizes',
         'design.source_files': 'Editable source file handover',

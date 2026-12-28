@@ -3,9 +3,10 @@ import type { ProjectedLine, Projection, Session } from './types.ts'
 
 export function projectSession(session: Session): Projection {
   const latestSource = session.sources[session.sources.length - 1]
-  const omittedTargets = new Set(
-    session.edits.filter((e) => e.disposition === 'omitted').map((e) => e.targetId),
-  )
+  const omittedTargets = new Set([
+    ...session.edits.filter((e) => e.disposition === 'omitted').map((e) => e.targetId),
+    ...(session.applications ?? []).flatMap((a) => a.supersededPointIds),
+  ])
   const latestEditByTarget = new Map<string, (typeof session.edits)[number]>()
   for (const edit of session.edits) {
     latestEditByTarget.set(edit.targetId, edit)
@@ -130,6 +131,7 @@ export function projectSession(session: Session): Projection {
   }
 
   for (const calc of session.calculations) {
+    if (calc.supportingPointIds.some((id) => omittedTargets.has(id))) continue
     calculations.push({
       id: calc.id,
       text: `${calc.result} ${calc.unit} (${calc.expression})`,
@@ -140,7 +142,7 @@ export function projectSession(session: Session): Projection {
 
   const selectedQuestions = session.selectedQuestionIds
     .map((id) => session.decisions.find((d) => d.id === id))
-    .filter((d): d is NonNullable<typeof d> => d !== undefined)
+    .filter((d): d is NonNullable<typeof d> => d !== undefined && d.applicable)
     .map((d) => ({
       id: d.id,
       text: session.questionOverrides[d.id] ?? d.prompt,

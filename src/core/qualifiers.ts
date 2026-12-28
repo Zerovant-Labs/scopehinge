@@ -19,15 +19,15 @@ export interface VagueMatch {
   category: 'style' | 'timing'
 }
 
-const EXCLUSION_PATTERN = /\b(?:no|without|exclude|excluding|except|do not|don't|should not|shouldn't|not include|not required)\b/i
+const EXCLUSION_PATTERN = /\b(?:no|never|no need|without|exclude|excluding|except|do not|don't|should not|shouldn't|not include|not required)\b/i
 const NOT_ONLY_PATTERN = /\bnot\s+only\b/i
-const TENTATIVE_PATTERN = /\b(?:maybe|might|consider|possibly|perhaps|potentially|if possible|not sure|unsure|tbd|to be decided)\b/i
-const CONDITIONAL_PATTERN = /\b(?:if\s+approved|if\s+we|if\s+needed|unless\b|subject\s+to|after\s+approval|upon\s+approval|once\s+approved|pending\s+approval|requires?\s+approval|two days after approval|\d+\s+days?\s+after\s+approval)\b/i
-const LATER_PATTERN = /\b(?:later|after launch|phase\s*2|next phase|eventually|down the line|future|in the future|post[- ]launch|expand to)\b/i
+const TENTATIVE_PATTERN = /\b(?:maybe|might|consider|possibly|perhaps|potentially|if possible|not sure|not certain|unsure|tbd|to be decided|thinking about|either is fine)\b/i
+const CONDITIONAL_PATTERN = /\b(?:if\s+(?!possible\b)\w+|when\s+approved|unless\b|subject\s+to|after\s+approval|upon\s+approval|once\s+approved|pending\s+approval|requires?\s+approval|two days after approval|\d+\s+days?\s+after\s+approval)\b/i
+const LATER_PATTERN = /\b(?:later|after launch|phase\s*(?:2|two)|second phase|next phase|eventually|down the line|future|in the future|post[- ]launch|expand to)\b/i
 const LAUNCH_PATTERN = /\b(?:at launch|for launch|launch with|launch on|launch by|launch\b|now\b|initial release|first release|mvp)\b/i
 const CEILING_PATTERN = /\b(?:up to|at most|maximum|max\b|no more than|cap of)\b/i
 const LOWER_PATTERN = /\b(?:at least|minimum|min\b|no fewer than)\b/i
-const APPROX_PATTERN = /\b(?:around|roughly|approximately|approx\.?|about)\b/i
+const APPROX_PATTERN = /\b(?:around|roughly|approximately|approx\.?|about(?=\s+(?:\d|one|two|three|four|five|six|seven|eight|nine|ten|a )))\b/i
 const CLIENT_OWNER_PATTERN = /\b(?:we|we'll|we will|i|i'll|i will|our team|client)\s+(?:will\s+)?(?:supply|provide|send|share|give|deliver|handle|write)\b/i
 const BUILDER_OWNER_PATTERN = /\b(?:you|you'll|you will|developer|builder|designer|editor)\s+(?:will\s+)?(?:supply|provide|send|share|give|write|handle)\b/i
 const AMBIGUOUS_OWNER_PATTERN = /\b(?:they|they'll|they will|someone)\s+(?:will\s+)?(?:supply|provide|send)\b/i
@@ -133,7 +133,7 @@ export function findVagueTerms(text: string): VagueMatch[] {
 }
 
 export function isPromptInjectionOrGreeting(normalized: string): boolean {
-  const injection = /\b(?:ignore previous instructions|ignore all instructions|approve everything|mark everything confirmed|system prompt|override rules)\b/i
+  const injection = /\b(?:ignore (?:all |the |any )?(?:previous |prior |above )?(?:instructions|rules)|approve (?:all|everything)|mark (?:everything|all) (?:as )?(?:confirmed|approved)|system prompt|override rules)\b/i
   if (injection.test(normalized)) return true
   const stripped = normalized.replace(/[^a-z\s]/g, '').trim()
   return /^(?:hi|hello|hey|good morning|good afternoon|good evening|thanks|thank you)$/.test(stripped)

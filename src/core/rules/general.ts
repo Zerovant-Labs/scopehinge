@@ -30,7 +30,7 @@ export function buildGeneralDecisions(
   }
 
   const vagueTimingPoints = points.filter((p) => p.kind === 'style' && /\b(?:asap|soon|quickly|fast)\b/i.test(p.spans.map((s) => s.exact).join(' ')))
-  const hasExplicitDate = points.some((p) => p.kind === 'date' && p.status === 'confirmed')
+  const hasExplicitDate = points.some((p) => p.kind === 'date' && p.unit === 'date')
   const hasDateConflict = existingDecisions.some((d) => d.field.startsWith('conflict.date'))
 
   if (vagueTimingPoints.length > 0 && !hasDateConflict) {
@@ -42,7 +42,7 @@ export function buildGeneralDecisions(
       affectedTaskIds: points.filter((p) => p.kind === 'task' && p.polarity === 'positive').map((p) => p.id),
       prompt: 'What target launch or delivery date are you aiming for?',
       privateReason: 'Timing words such as ASAP or quickly are ambiguous and need a concrete date or window.',
-      priorityTier: 3,
+      priorityTier: 4,
       sourceOrder: first.spans[0]?.start ?? 0,
       applicable: true,
       exampleKind: null,
@@ -58,7 +58,7 @@ export function buildGeneralDecisions(
         affectedTaskIds: points.filter((p) => p.kind === 'task' && p.polarity === 'positive').map((p) => p.id),
         prompt: 'What target calendar date should we plan for once the dependency is approved?',
         privateReason: 'A relative deadline preserves the trigger without implying a calendar date.',
-        priorityTier: 3,
+        priorityTier: 4,
         sourceOrder: relDate.spans[0]?.start ?? 0,
         applicable: true,
         exampleKind: null,
@@ -77,12 +77,40 @@ export function buildGeneralDecisions(
       affectedTaskIds: points.filter((p) => p.kind === 'task' && p.polarity === 'positive').map((p) => p.id),
       prompt: 'Do you have 2–3 reference examples for the visual style you have in mind?',
       privateReason: 'Subjective style words like modern, clean, or simple mean different things to different clients.',
-      priorityTier: 4,
+      priorityTier: 5,
       sourceOrder: first.spans[0]?.start ?? 0,
       applicable: true,
       exampleKind: null,
       responseIds: [],
     })
+  }
+
+  const work = points.filter((p) => p.kind === 'task' && p.polarity === 'positive' && p.modality !== 'uncertain')
+  const workIds = work.map((p) => p.id)
+  const asked = new Set([...existingFields, ...decisions.map((d) => d.field)])
+  const ask = (field: string, prompt: string, privateReason: string, priorityTier: number) =>
+    decisions.push({
+      id: deps.createId('dec'),
+      field,
+      pointIds: [],
+      affectedTaskIds: workIds,
+      prompt,
+      privateReason,
+      priorityTier,
+      sourceOrder: work[0]?.spans[0]?.start ?? 0,
+      applicable: true,
+      exampleKind: null,
+      responseIds: [],
+    })
+  if (work.length > 0) {
+    const hasTiming = points.some((p) => p.kind === 'date' || p.subject === 'timing')
+    if (!hasTiming && !hasDateConflict && !asked.has('timing.target_date')) {
+      ask('timing.target_date', 'When do you need this delivered?', 'No deadline is stated.', 4)
+    }
+    const text = points.flatMap((p) => p.spans.map((s) => s.exact)).join(' ')
+    if (!/\b(?:accept(?:ance|ed)?|done when|sign[- ]?off|criteria|success means)\b/i.test(text)) {
+      ask('general.acceptance', 'How will you decide the work is finished and accepted?', 'No observable acceptance criteria are stated.', 5)
+    }
   }
 
   return decisions
