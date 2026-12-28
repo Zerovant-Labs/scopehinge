@@ -6,53 +6,80 @@ export function Privacy() {
       <div>
         <h1 className="page-title mb-2" tabIndex={-1}>Privacy & limits</h1>
         <p className="text-[16px]" style={{ color: 'var(--color-secondary)' }}>
-          How ScopeHinge handles client messages, exports, optional AI checks and experimental testnet settlement.
+          What stays in your browser, what a client link sends, and the limits.
         </p>
       </div>
 
       <section className="surface-panel p-6 space-y-4 text-sm leading-relaxed">
         <div>
           <h2 className="text-lg font-semibold mb-1" style={{ fontFamily: 'var(--font-sans)' }}>
-            Memory-only by default
+            Nothing is saved by default
           </h2>
           <p style={{ color: 'var(--color-secondary)' }}>
-            Your request, edits, private notes and agreement drafts live strictly in this browser tab’s memory. There is no account system, database or background persistence. Refreshing or closing the tab clears your session.
+            Your request, edits, notes and drafts stay in this tab until you choose Save on this device or create a client link. There is no account and no project database. Unsaved work is lost when you refresh or close the tab.
           </p>
         </div>
 
         <div>
           <h2 className="text-lg font-semibold mb-1" style={{ fontFamily: 'var(--font-sans)' }}>
-            Exported JSON sensitivity
+            Saving on this device
           </h2>
           <p style={{ color: 'var(--color-secondary)' }}>
-            “Save private review” downloads an unencrypted file containing the original client message and private notes. Only share the separate allowlisted “Share agreement” file after reviewing its preview.
+            Saved projects and the keys for your client links are kept in this browser’s storage, unencrypted. Anyone who can use this browser profile can open them. Use a trusted device. Clearing site data removes them.
           </p>
         </div>
 
         <div>
           <h2 className="text-lg font-semibold mb-1" style={{ fontFamily: 'var(--font-sans)' }}>
-            Optional Groq extraction (off by default)
+            What the server receives
           </h2>
           <p style={{ color: 'var(--color-secondary)' }}>
-            No client content leaves your browser in local mode. If an operator enables the same-origin Groq Worker, you are shown the exact message and asked for explicit consent before every single request. Groq publishes data-control and retention documentation at console.groq.com/docs/your-data. Never assume zero retention without a verified account setting.
+            Review runs in your browser. Creating a question link sends only the selected questions. Sharing a proposal sends only the previewed title, version, scope, exclusions, dependencies, delivery criteria, proposed terms and unresolved fields. The original message, private notes and predictions are not sent.
           </p>
         </div>
 
         <div>
           <h2 className="text-lg font-semibold mb-1" style={{ fontFamily: 'var(--font-sans)' }}>
-            Known limits & unsupported inputs
+            Client links
           </h2>
           <p style={{ color: 'var(--color-secondary)' }}>
-            The deterministic engine handles common English scope clauses, exclusions, dates, owners and conflicts across web, booking, video, design and proofreading requests. It is not legal advice, does not infer unstated prices or years, and leaves ambiguous items open for human review.
+            Anyone who holds a link can respond. ScopeHinge does not verify identity, and a response is not a signature or a payment. A room accepts one response and expires after 72 hours.
           </p>
         </div>
 
         <div>
           <h2 className="text-lg font-semibold mb-1" style={{ fontFamily: 'var(--font-sans)' }}>
-            Testnet escrow metadata
+            Deletion
           </h2>
           <p style={{ color: 'var(--color-secondary)' }}>
-            If enabled in a separate verified deployment, on-chain Stellar Testnet records publish wallet addresses, amounts, timestamps and SHA-256 digests publicly. Raw client messages and private notes are never placed on chain.
+            Closing a link deletes its server record. Replies you already imported stay in your project. Deleting a local project does not close an open link unless you choose to close it.
+          </p>
+        </div>
+
+        <div>
+          <h2 className="text-lg font-semibold mb-1" style={{ fontFamily: 'var(--font-sans)' }}>
+            Exported files
+          </h2>
+          <p style={{ color: 'var(--color-secondary)' }}>
+            A private backup is an unencrypted file with the original client message and private notes. It never includes link keys. Share only the separate agreement file, after you read its preview.
+          </p>
+        </div>
+
+        <div>
+          <h2 className="text-lg font-semibold mb-1" style={{ fontFamily: 'var(--font-sans)' }}>
+            Optional AI check (off by default)
+          </h2>
+          <p style={{ color: 'var(--color-secondary)' }}>
+            If an operator enables the Groq Worker, you see the exact message and must consent before every request. Read Groq’s data controls at console.groq.com/docs/your-data. Do not assume zero retention.
+          </p>
+        </div>
+
+        <div>
+          <h2 className="text-lg font-semibold mb-1" style={{ fontFamily: 'var(--font-sans)' }}>
+            Known limits
+          </h2>
+          <p style={{ color: 'var(--color-secondary)' }}>
+            The review engine uses rules for common English wording. It can miss or misread details, so check the original. It is not legal advice and does not invent prices or years.
           </p>
         </div>
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Pencil, Sparkles, Undo2 } from 'lucide-react'
 import type { Point, StatusFilter } from '../core/types.ts'
@@ -7,13 +7,15 @@ import { DecisionFork } from '../illustrations/DecisionFork.tsx'
 import { fetchCapabilities, requestAdditionalDetails } from '../io/ai.ts'
 import { useSession } from '../state/commands.ts'
 import {
+  selectBrief,
   selectCounts,
+  selectCoverage,
   selectCurrentSource,
+  selectOpenDecisions,
   selectFilteredPoints,
-  selectProjection,
   selectTopDecision,
 } from '../state/selectors.ts'
-import { ConfirmationDialog } from '../ui/ConfirmationDialog.tsx'
+import { ConfirmationDialog, Modal } from '../ui/ConfirmationDialog.tsx'
 import { CopyButton } from '../ui/CopyButton.tsx'
 import { FactRow } from '../ui/FactRow.tsx'
 import { Inspector } from '../ui/Inspector.tsx'
@@ -28,6 +30,7 @@ export function Review() {
   const [editingPointId, setEditingPointId] = useState<string | null>(null)
   const [showAddModal, setShowAddModal] = useState(false)
   const [showEditSource, setShowEditSource] = useState(false)
+  const [clause, setClause] = useState<{ start: number; end: number } | null>(null)
   const [sourceDraft, setSourceDraft] = useState('')
   const [manualLabel, setManualLabel] = useState('')
   const [manualKind, setManualKind] = useState<Point['kind']>('task')
@@ -44,7 +47,7 @@ export function Review() {
   const counts = selectCounts(session)
   const filteredPoints = selectFilteredPoints(session)
   const topDecision = selectTopDecision(session)
-  const projection = useMemo(() => selectProjection(session), [session])
+  const openDecisions = selectOpenDecisions(session)
 
   useEffect(() => {
     headingRef.current?.focus()
@@ -59,7 +62,7 @@ export function Review() {
     }
   }, [])
 
-  if (!session || !source || !projection) {
+  if (!session || !source) {
     return (
       <div className="mx-auto max-w-xl py-16 text-center surface-panel p-8">
         <h1 className="page-title mb-3">No active review</h1>
@@ -81,8 +84,12 @@ export function Review() {
 
   const selectedPoint = session.points.find((p) => p.id === session.selectedPointId) ?? null
   const linkedDecision =
-    session.decisions.find((d) => selectedPoint && d.pointIds.includes(selectedPoint.id)) ?? topDecision
-  const showBookingScene = session.decisions.some((d) => d.field.startsWith('booking.'))
+    openDecisions.find((d) => selectedPoint && d.pointIds.includes(selectedPoint.id)) ?? topDecision
+  const showBookingScene = openDecisions.some((d) => d.field.startsWith('booking.'))
+  const brief = selectBrief(session)
+  const coverage = selectCoverage(session)
+  const unresolvedClauses = coverage.filter((c) => c.status === 'unresolved').length
+  const replySourceIds = new Set(session.sources.filter((s) => s.origin === 'manualReply').map((s) => s.id))
 
   async function runAiCheck() {
     if (!session || !source) return
@@ -147,8 +154,8 @@ export function Review() {
                 className="field-input max-w-[320px] font-semibold"
                 autoFocus
               />
-              <button type="submit" className="btn-primary min-h-[40px]">Save</button>
-              <button type="button" className="btn-secondary min-h-[40px]" onClick={() => setEditingTitle(false)}>Cancel</button>
+              <button type="submit" className="btn-primary">Save</button>
+              <button type="button" className="btn-secondary" onClick={() => setEditingTitle(false)}>Cancel</button>
             </form>
           ) : (
             <>
@@ -162,7 +169,7 @@ export function Review() {
                   setEditingTitle(true)
                 }}
                 aria-label="Edit project title"
-                className="btn-ghost min-h-[40px] px-2"
+                className="btn-ghost px-2"
               >
                 <Pencil className="h-[18px] w-[18px]" aria-hidden="true" />
               </button>
@@ -184,7 +191,11 @@ export function Review() {
               <span>Undo</span>
             </button>
           )}
-          <CopyButton text={projection.briefText} label="Copy brief" variant="primary" />
+          {brief.stale ? (
+            <Link to="/brief" className="btn-secondary">Brief changed. Compare before copying</Link>
+          ) : (
+            <CopyButton text={brief.text} label="Copy brief" variant="primary" />
+          )}
         </div>
       </div>
 
@@ -200,6 +211,7 @@ export function Review() {
               setShowEditSource(true)
             }}
             onAddMissedDetail={() => setShowAddModal(true)}
+            sources={session.sources}
             showBookingScene={showBookingScene}
           />
         </div>
@@ -229,7 +241,7 @@ export function Review() {
                       type="button"
                       onClick={() => dispatch({ type: 'SET_FILTER', filter: f.key })}
                       aria-pressed={active}
-                      className="rounded-full px-3 py-1.5 text-xs font-semibold border cursor-pointer transition-colors"
+                      className="min-h-[44px] rounded-full px-3 text-xs font-semibold border cursor-pointer transition-colors"
                       style={{
                         backgroundColor: active ? 'var(--color-selected)' : '#FFFFFF',
                         borderColor: active ? 'var(--color-brand)' : 'var(--color-border)',
@@ -241,6 +253,13 @@ export function Review() {
                   )
                 })}
               </div>
+            </div>
+
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              <Link to="/brief" className="btn-secondary">Open brief</Link>
+              <Link to="/questions" className="btn-secondary">
+                Send questions ({openDecisions.length} open)
+              </Link>
             </div>
 
             {topDecision && (
@@ -266,7 +285,7 @@ export function Review() {
                   <div className="flex flex-wrap gap-2">
                     <Link
                       to={`/clarify?decision=${encodeURIComponent(topDecision.id)}`}
-                      className="btn-secondary min-h-[40px] text-xs"
+                      className="btn-secondary text-xs"
                     >
                       Try scenario
                     </Link>
@@ -317,7 +336,13 @@ export function Review() {
 
             <div className="divide-y" style={{ borderColor: 'var(--color-border)' }}>
               {filteredPoints.map((pt) => (
-                <div key={pt.id} className="py-1 first:pt-0">
+                <div
+                  key={pt.id}
+                  className={`py-1 first:pt-0 ${pt.spans.some((s) => replySourceIds.has(s.sourceId)) ? 'from-reply' : ''}`}
+                >
+                  {pt.spans.some((s) => replySourceIds.has(s.sourceId)) && (
+                    <span className="text-xs font-semibold" style={{ color: 'var(--color-brand)' }}>From a reply</span>
+                  )}
                   <FactRow
                     point={pt}
                     latestEdit={latestEditMap.get(pt.id)}
@@ -349,7 +374,7 @@ export function Review() {
                   type="button"
                   disabled={aiBusy}
                   onClick={() => setAiConsentOpen(true)}
-                  className="btn-secondary min-h-[38px] text-xs"
+                  className="btn-secondary text-xs"
                 >
                   <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{aiBusy ? 'Checking…' : 'Find additional details'}</span>
@@ -369,7 +394,7 @@ export function Review() {
                     <div className="flex gap-2">
                       <button
                         type="button"
-                        className="btn-secondary min-h-[34px] text-xs"
+                        className="btn-secondary text-xs"
                         onClick={() => {
                           dispatch({
                             type: 'ADD_MANUAL_POINT',
@@ -385,7 +410,7 @@ export function Review() {
                       </button>
                       <button
                         type="button"
-                        className="btn-ghost min-h-[34px] text-xs"
+                        className="btn-ghost text-xs"
                         onClick={() => dispatch({ type: 'DISMISS_AI_SUGGESTION', id: s.id })}
                       >
                         Dismiss
@@ -396,6 +421,51 @@ export function Review() {
               </div>
             )}
           </section>
+
+          <details className="surface-panel p-5">
+            <summary className="flex min-h-[44px] cursor-pointer items-center font-semibold">
+              Check the original ({unresolvedClauses} unresolved)
+            </summary>
+            <ul className="mt-2">
+              {coverage.map((c) => (
+                <li key={c.start} className="border-t py-3 space-y-2 text-sm" style={{ borderColor: 'var(--color-border)' }}>
+                  <p className="source-text text-[15px]">{c.text}</p>
+                  <p className="text-xs font-semibold capitalize" style={{ color: 'var(--color-secondary)' }}>
+                    {c.status === 'background' ? 'Background' : c.status === 'linked' ? 'Linked' : 'Unresolved'}
+                    {c.unmatched.length > 0 && ` · Not captured: ${c.unmatched.map((u) => `“${u}”`).join(', ')}`}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {session.points
+                      .filter((p) => c.pointIds.includes(p.id))
+                      .map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          className="btn-ghost text-xs text-left"
+                          onClick={() => dispatch({ type: 'SELECT_POINT', pointId: p.id })}
+                        >
+                          {p.label}
+                        </button>
+                      ))}
+                    <button type="button" className="btn-secondary text-xs" onClick={() => setClause(c)}>
+                      Add detail
+                    </button>
+                    {session.backgroundStarts?.includes(c.start) ? (
+                      <button type="button" className="btn-ghost text-xs" onClick={() => dispatch({ type: 'UNMARK_BACKGROUND', start: c.start })}>
+                        Undo background
+                      </button>
+                    ) : (
+                      c.status === 'unresolved' && (
+                        <button type="button" className="btn-ghost text-xs" onClick={() => dispatch({ type: 'MARK_BACKGROUND', start: c.start })}>
+                          Mark as background
+                        </button>
+                      )
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </details>
 
           {editingPointId !== null && selectedPoint && (
             <Inspector
@@ -426,11 +496,8 @@ export function Review() {
       </div>
 
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#19152D]/40 p-4">
+        <Modal title="Add missed detail" onClose={() => setShowAddModal(false)}>
           <form
-            role="dialog"
-            aria-modal="true"
-            aria-label="Add missed detail"
             onSubmit={(e) => {
               e.preventDefault()
               if (!manualLabel.trim()) return
@@ -446,9 +513,8 @@ export function Review() {
               setShowAddModal(false)
               dispatch({ type: 'NOTIFY', message: 'Added as provisional detail (no source highlight).', tone: 'neutral' })
             }}
-            className="surface-panel-active w-full max-w-md p-6 space-y-4"
+            className="space-y-4"
           >
-            <h2 className="text-xl font-semibold">Add missed detail</h2>
             <p className="text-xs" style={{ color: 'var(--color-secondary)' }}>
               Manually added items remain provisional until supported by client text.
             </p>
@@ -486,15 +552,12 @@ export function Review() {
               <button type="submit" className="btn-primary">Add detail</button>
             </div>
           </form>
-        </div>
+        </Modal>
       )}
 
       {showEditSource && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#19152D]/40 p-4">
+        <Modal title="Edit original request" onClose={() => setShowEditSource(false)}>
           <form
-            role="dialog"
-            aria-modal="true"
-            aria-label="Edit original input"
             onSubmit={(e) => {
               e.preventDefault()
               if (!sourceDraft.trim()) return
@@ -503,11 +566,10 @@ export function Review() {
               setShowEditSource(false)
               dispatch({ type: 'NOTIFY', message: 'Source updated and re-analysed. Previous version kept in Undo.', tone: 'success' })
             }}
-            className="surface-panel-active w-full max-w-xl p-6 space-y-4"
+            className="space-y-4"
           >
-            <h2 className="text-xl font-semibold">Edit original request</h2>
             <p className="text-xs" style={{ color: 'var(--color-secondary)' }}>
-              Updating the source creates a new revision and re-runs deterministic extraction.
+              This re-runs extraction. Edits, saved snapshots and any open client links may no longer match the new text. Close stale links on Client questions.
             </p>
             <textarea
               aria-label="Updated client request"
@@ -521,7 +583,63 @@ export function Review() {
               <button type="submit" className="btn-primary">Re-analyse request</button>
             </div>
           </form>
-        </div>
+        </Modal>
+      )}
+
+      {clause && (
+        <Modal title="Add from the original" onClose={() => setClause(null)}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              const field = e.currentTarget.elements.namedItem('clause') as HTMLTextAreaElement
+              const whole = field.selectionStart === field.selectionEnd
+              dispatch({
+                type: 'ADD_SELECTED_POINT',
+                sourceId: source.id,
+                start: clause.start + (whole ? 0 : field.selectionStart),
+                end: whole ? clause.end : clause.start + field.selectionEnd,
+                kind: manualKind,
+                owner: manualOwner,
+              })
+              setClause(null)
+              dispatch({ type: 'NOTIFY', message: 'Added with its exact quote. Undo anytime.', tone: 'neutral' })
+            }}
+            className="space-y-4"
+          >
+            <p className="text-xs" style={{ color: 'var(--color-secondary)' }}>
+              Select part of the sentence, or leave nothing selected to use all of it. Negative or tentative wording around it still applies.
+            </p>
+            <div>
+              <label htmlFor="clause-text" className="block text-sm font-semibold mb-1">Sentence</label>
+              <textarea id="clause-text" name="clause" readOnly rows={3} className="field-textarea" value={source.raw.slice(clause.start, clause.end)} />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="manual-kind" className="block text-sm font-semibold mb-1">Type</label>
+                <select id="manual-kind" className="field-input" value={manualKind} onChange={(e) => setManualKind(e.target.value as Point['kind'])}>
+                  <option value="task">Task</option>
+                  <option value="input">Client/builder input</option>
+                  <option value="exclusion">Exclusion</option>
+                  <option value="constraint">Constraint</option>
+                  <option value="date">Date</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="manual-owner" className="block text-sm font-semibold mb-1">Owner</label>
+                <select id="manual-owner" className="field-input" value={manualOwner} onChange={(e) => setManualOwner(e.target.value as Point['owner'])}>
+                  <option value="builder">Builder</option>
+                  <option value="client">Client</option>
+                  <option value="shared">Shared</option>
+                  <option value="unknown">Unknown</option>
+                </select>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" className="btn-secondary" onClick={() => setClause(null)}>Cancel</button>
+              <button type="submit" className="btn-primary">Add detail</button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       <ConfirmationDialog

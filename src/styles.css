@@ -249,7 +249,7 @@
 
 .review-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
 }
 
@@ -298,6 +298,16 @@
 
 .field-textarea:focus-visible {
   border-color: var(--color-brand);
+}
+
+.from-reply {
+  animation: from-reply 220ms ease-out;
+}
+
+@keyframes from-reply {
+  from {
+    background-color: var(--color-selected);
+  }
 }
 
 .hinge-mark-hover {

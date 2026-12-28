@@ -55,6 +55,12 @@ export function Shell({ children }: { children: ReactNode }) {
     }
   }
 
+  function exportReview() {
+    if (!state.session) return
+    const result = exportPrivateReview(state.session)
+    if (!result.ok) dispatch({ type: 'NOTIFY', message: result.error, tone: 'warning' })
+  }
+
   function closeMore() {
     if (detailsRef.current) detailsRef.current.open = false
   }
@@ -125,33 +131,38 @@ export function Shell({ children }: { children: ReactNode }) {
                   type="button"
                   onClick={handleNewRequest}
                   aria-label="New request"
-                  className="btn-secondary min-h-[40px] px-3 md:px-4 text-sm"
+                  className="btn-secondary min-h-[44px] px-3 md:px-4 text-sm"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   <span className="hidden sm:inline">New request</span>
                 </button>
-                <details ref={detailsRef} className="relative">
-                  <summary className="btn-secondary min-h-[40px] px-3 list-none cursor-pointer">
+                <details
+                  ref={detailsRef}
+                  className="relative"
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Escape' || !detailsRef.current?.open) return
+                    closeMore()
+                    detailsRef.current.querySelector('summary')?.focus()
+                  }}
+                >
+                  <summary className="btn-secondary min-h-[44px] px-3 list-none cursor-pointer">
                     <span>More</span>
                     <ChevronDown className="h-4 w-4" aria-hidden="true" />
                   </summary>
                   <div
                     className="surface-panel-active absolute right-0 mt-2 w-52 p-1.5 z-50"
-                    role="menu"
                   >
                     {[
                       { to: '/agreement', label: 'Agreement' },
                       { to: '/delivery', label: 'Delivery' },
                       { to: '/demo', label: 'Examples' },
                       { to: '/privacy', label: 'Privacy' },
-                      { to: '/escrow', label: 'Testnet escrow (opt-in)' },
                     ].map((link) => (
                       <Link
                         key={link.to}
                         to={link.to}
-                        role="menuitem"
                         onClick={closeMore}
-                        className="flex min-h-[40px] items-center rounded-xl px-3 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-selected)]"
+                        className="flex min-h-[44px] items-center rounded-xl px-3 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-selected)]"
                       >
                         {link.label}
                       </Link>
@@ -159,12 +170,11 @@ export function Shell({ children }: { children: ReactNode }) {
                     {state.session && (
                       <button
                         type="button"
-                        role="menuitem"
                         onClick={() => {
-                          if (state.session) exportPrivateReview(state.session)
+                          exportReview()
                           closeMore()
                         }}
-                        className="flex w-full min-h-[40px] items-center rounded-xl px-3 text-left text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-selected)] cursor-pointer"
+                        className="flex w-full min-h-[44px] items-center rounded-xl px-3 text-left text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-selected)] cursor-pointer"
                       >
                         Export private review
                       </button>
@@ -173,7 +183,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 </details>
               </>
             ) : (
-              <Link to="/create" className="btn-secondary min-h-[40px] px-3 text-sm md:hidden">
+              <Link to="/create" className="btn-secondary min-h-[44px] px-3 text-sm md:hidden">
                 Compose
               </Link>
             )}
@@ -195,7 +205,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 key={item.to}
                 to={item.to}
                 className={({ isActive }) =>
-                  `flex-1 text-center py-2.5 text-[13px] font-semibold border-b-2 ${
+                  `flex-1 text-center py-3 text-[13px] font-semibold border-b-2 ${
                     isActive ? 'border-[var(--color-brand)] text-[var(--color-brand)]' : 'border-transparent text-[var(--color-secondary)]'
                   }`
                 }
@@ -216,7 +226,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
       <footer className="mx-auto w-full max-w-[1280px] px-4 pb-8 pt-4 text-xs md:px-6 lg:px-10 no-print" style={{ color: 'var(--color-secondary)' }}>
         <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4" style={{ borderColor: 'var(--color-border)' }}>
-          <span>ScopeHinge · Local review in this tab. Refreshing clears your work.</span>
+          <span>ScopeHinge · Review runs in this browser. Nothing is saved unless you choose to.</span>
           <div className="flex items-center gap-4">
             <Link to="/demo" className="hover:underline">Examples</Link>
             <Link to="/privacy" className="hover:underline">Privacy & limits</Link>
@@ -234,9 +244,7 @@ export function Shell({ children }: { children: ReactNode }) {
           state.session
             ? {
                 label: 'Export first',
-                onClick: () => {
-                  if (state.session) exportPrivateReview(state.session)
-                },
+                onClick: exportReview,
               }
             : undefined
         }

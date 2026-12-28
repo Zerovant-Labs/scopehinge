@@ -82,7 +82,7 @@ export function Inspector({
             type="button"
             onClick={onCloseEdit}
             aria-label="Close inspector"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-white/10 cursor-pointer"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg hover:bg-white/10 cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -130,7 +130,7 @@ export function Inspector({
             <button
               type="button"
               onClick={() => onOpenClarify(decision.id)}
-              className="btn-secondary mt-3 min-h-[38px] text-xs"
+              className="btn-secondary mt-3 text-xs"
             >
               Open clarification preview
             </button>
@@ -186,13 +186,13 @@ export function Inspector({
           </p>
           <div className="flex flex-wrap items-center justify-between gap-2">
             {latestEdit?.disposition === 'omitted' && onRestore ? (
-              <button type="button" className="btn-secondary min-h-[38px]" onClick={onRestore}>
+              <button type="button" className="btn-secondary" onClick={onRestore}>
                 Restore item
               </button>
             ) : (
               <button
                 type="button"
-                className="btn-ghost min-h-[38px] text-xs"
+                className="btn-ghost text-xs"
                 style={{ color: 'var(--color-danger)' }}
                 onClick={onRemove}
               >
@@ -201,10 +201,10 @@ export function Inspector({
               </button>
             )}
             <div className="flex gap-2">
-              <button type="button" className="btn-secondary min-h-[38px]" onClick={onCloseEdit}>
+              <button type="button" className="btn-secondary" onClick={onCloseEdit}>
                 Cancel
               </button>
-              <button type="submit" className="btn-primary min-h-[38px]">
+              <button type="submit" className="btn-primary">
                 Save
               </button>
             </div>

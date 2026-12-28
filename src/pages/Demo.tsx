@@ -1,11 +1,19 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ArrowRight } from 'lucide-react'
 import { SAMPLE_REQUESTS } from '../../shared/constants.ts'
 import { useSession } from '../state/commands.ts'
+import { ConfirmationDialog } from '../ui/ConfirmationDialog.tsx'
 
 export function Demo() {
-  const { dispatch } = useSession()
+  const { state, dispatch } = useSession()
   const navigate = useNavigate()
+  const [pending, setPending] = useState<string | null>(null)
+
+  function review(text: string) {
+    dispatch({ type: 'ANALYZE', text, origin: 'pasted' })
+    navigate('/review')
+  }
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -28,8 +36,8 @@ export function Demo() {
                 type="button"
                 className="btn-primary"
                 onClick={() => {
-                  dispatch({ type: 'ANALYZE', text: sample.text, origin: 'pasted' })
-                  navigate('/review')
+                  if (state.session) setPending(sample.text)
+                  else review(sample.text)
                 }}
               >
                 <span>Review example</span>
@@ -49,6 +57,18 @@ export function Demo() {
           </section>
         ))}
       </div>
+
+      <ConfirmationDialog
+        open={pending !== null}
+        title="Replace the current review?"
+        description="The example replaces the review open in this tab. Save or export it first if you want to keep it."
+        confirmLabel="Replace with example"
+        danger
+        onCancel={() => setPending(null)}
+        onConfirm={() => {
+          if (pending !== null) review(pending)
+        }}
+      />
     </div>
   )
 }

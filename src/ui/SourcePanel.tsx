@@ -12,6 +12,7 @@ interface SourcePanelProps {
   onEditInput?: () => void
   onAddMissedDetail?: () => void
   showBookingScene?: boolean
+  sources?: Source[]
 }
 
 interface TextSegment {
@@ -30,6 +31,7 @@ export function SourcePanel({
   onEditInput,
   onAddMissedDetail,
   showBookingScene = false,
+  sources = [],
 }: SourcePanelProps) {
   const [mobileView, setMobileView] = useState({ pointId: selectedPointId, expanded: false })
   const expandedMobile = mobileView.pointId === selectedPointId ? mobileView.expanded : selectedPointId !== null
@@ -98,6 +100,13 @@ export function SourcePanel({
     return () => window.clearTimeout(timer)
   }, [selectedPointId])
 
+  const replyCitations = (points.find((p) => p.id === selectedPointId)?.spans ?? []).flatMap((span) => {
+    if (span.sourceId === source.id) return []
+    const reply = sources.find((s) => s.id === span.sourceId)
+    const loc = reply && locateSpanForRender(reply.raw, span)
+    return reply && loc ? [{ raw: reply.raw, ...loc }] : []
+  })
+
   const isLongRequest = source.raw.length > 420
   const shouldShowArt = showBookingScene && !isLongRequest
 
@@ -118,7 +127,7 @@ export function SourcePanel({
             <button
               type="button"
               onClick={onEditInput}
-              className="btn-ghost min-h-[38px] px-2.5"
+              className="btn-ghost min-w-[44px] px-2.5"
               aria-label="Edit input"
               title="Edit input"
             >
@@ -128,7 +137,7 @@ export function SourcePanel({
           <button
             type="button"
             onClick={() => setMobileView({ pointId: selectedPointId, expanded: !expandedMobile })}
-            className="btn-ghost min-h-[38px] px-2 md:hidden"
+            className="btn-ghost min-w-[44px] px-2 md:hidden"
             aria-expanded={expandedMobile}
             aria-label={expandedMobile ? 'Collapse original request' : 'Expand original request'}
           >
@@ -168,6 +177,17 @@ export function SourcePanel({
           )
         })}
       </div>
+
+      {replyCitations.map((c, i) => (
+        <div key={i} className="mt-4 rounded-xl border p-3" style={{ borderColor: 'var(--color-border)' }}>
+          <h3 className="text-sm font-semibold mb-1">From a reply</h3>
+          <p className="source-text">
+            {c.raw.slice(0, c.start)}
+            <mark className="quote-mark quote-mark-selected">{c.raw.slice(c.start, c.end)}</mark>
+            {c.raw.slice(c.end)}
+          </p>
+        </div>
+      ))}
 
       <div className="mt-5 flex flex-wrap items-center gap-2 text-xs" style={{ color: 'var(--color-secondary)' }}>
         <span className="rounded-md px-2 py-0.5" style={{ backgroundColor: 'var(--color-unclear-bg)', color: 'var(--color-unclear-ink)' }}>

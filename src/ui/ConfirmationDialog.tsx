@@ -1,4 +1,43 @@
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
+
+export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement | null>(null)
+  const titleId = useId()
+
+  useEffect(() => {
+    const dialog = ref.current
+    if (!dialog) return
+    const returnFocus = document.activeElement as HTMLElement | null
+    dialog.showModal()
+    return () => {
+      dialog.close()
+      returnFocus?.focus()
+    }
+  }, [])
+
+  return (
+    <dialog
+      ref={ref}
+      aria-modal="true"
+      aria-labelledby={titleId}
+      onCancel={(e) => {
+        e.preventDefault()
+        onClose()
+      }}
+      className="m-auto w-[min(92vw,560px)] max-h-[90dvh] overflow-y-auto rounded-[18px] border p-6 shadow-xl backdrop:bg-[#19152D]/40"
+      style={{
+        backgroundColor: 'var(--color-surface)',
+        borderColor: 'var(--color-border)',
+        color: 'var(--color-ink)',
+      }}
+    >
+      <h2 id={titleId} className="text-xl font-semibold mb-2">
+        {title}
+      </h2>
+      {children}
+    </dialog>
+  )
+}
 
 interface ConfirmationDialogProps {
   open: boolean
@@ -23,41 +62,10 @@ export function ConfirmationDialog({
   onConfirm,
   onCancel,
 }: ConfirmationDialogProps) {
-  const ref = useRef<HTMLDialogElement | null>(null)
-  const titleId = useId()
-
-  useEffect(() => {
-    const dialog = ref.current
-    if (!dialog || !open) return
-    const returnFocus = document.activeElement as HTMLElement | null
-    dialog.showModal()
-    return () => {
-      dialog.close()
-      returnFocus?.focus()
-    }
-  }, [open])
-
   if (!open) return null
 
   return (
-    <dialog
-      ref={ref}
-      aria-modal="true"
-      aria-labelledby={titleId}
-      onCancel={(e) => {
-        e.preventDefault()
-        onCancel()
-      }}
-      className="m-auto w-[min(92vw,460px)] rounded-[18px] border p-6 shadow-xl backdrop:bg-[#19152D]/40"
-      style={{
-        backgroundColor: 'var(--color-surface)',
-        borderColor: 'var(--color-border)',
-        color: 'var(--color-ink)',
-      }}
-    >
-      <h2 id={titleId} className="text-xl font-semibold mb-2">
-        {title}
-      </h2>
+    <Modal title={title} onClose={onCancel}>
       <p className="text-sm mb-6" style={{ color: 'var(--color-secondary)' }}>
         {description}
       </p>
@@ -78,6 +86,6 @@ export function ConfirmationDialog({
           {confirmLabel}
         </button>
       </div>
-    </dialog>
+    </Modal>
   )
 }

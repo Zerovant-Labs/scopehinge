@@ -73,7 +73,7 @@ test('unknown one-sentence request works without credentials and shows validatio
   await page.getByLabel('Client request').fill('Redesign our clinic landing page by 10 June. We will supply doctor bios.')
   await page.getByRole('button', { name: 'Review request' }).click()
   await expect(page).toHaveURL(/\/review$/)
-  await expect(page.getByText('Client supplies doctor bios')).toBeVisible()
+  await expect(page.getByText('Client supplies doctor bios').first()).toBeVisible()
 })
 
 test('brief, questions, agreement, delivery and privacy direct routes render cleanly', async ({ page }) => {
@@ -125,7 +125,9 @@ test('shared agreement round-trips to a fresh tab and invalid or cancelled impor
   await preview.getByRole('button', { name: 'Cancel' }).click()
   await expect(recipient.getByText('Version 1 · Video edits')).toBeVisible()
   await recipient.getByRole('link', { name: 'Delivery log' }).click()
+  await expect(recipient.getByRole('heading', { name: 'Delivery & review log' })).toBeVisible()
   await expect(recipient.getByText('Each clip opens and plays to the end.')).toBeVisible()
+  await recipient.getByLabel('How to inspect / reproduce').fill('Open each clip and watch it through.')
   await recipient.getByRole('button', { name: 'Log attempt #1' }).click()
   await expect(recipient.getByText('Attempt #1', { exact: true })).toBeVisible()
   await expect(recipient.getByRole('button', { name: 'Log attempt #2' })).toBeVisible()
