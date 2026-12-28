@@ -52,7 +52,7 @@ const SIMPLE_RULES: Record<string, { label: string; valid: (text: string) => boo
   'timing.calendar_anchor': { label: 'Target date', valid: (t) => DATE.test(t), need: 'a calendar date, weekday or stated period' },
   'design.export_sizes': { label: 'Export sizes', valid: (t) => (t.match(/\d+\s*[x×:]\s*\d+|\b(svg|png|jpe?g|pdf|square|vertical|horizontal|story|banner|thumbnail|favicon|a4|a3)\b/gi)?.length ?? 0) >= 2, need: 'both sizes or formats' },
   'design.revisions': { label: 'Revision rounds', valid: (t) => new RegExp(`\\b(${NUMBER}|no|unlimited)\\b`, 'i').test(t), need: 'a number of rounds' },
-  'booking.behaviour': { label: 'Booking behaviour', valid: (t) => /instant|immediate|automatic|confirm|approv|review|request|hold|pending|waitlist/i.test(t), need: 'whether the time is confirmed at once or needs approval' },
+  'booking.behaviour': { label: 'Booking behaviour', valid: (t) => /instant|immediate|automatic|confirm|approv|review|request|hold|pending|waitlist/i.test(t) && !/\b(instant|immediate|automatic)\w*\b.*\bor\b.*\b(approv|review|request)|\b(approv|review|request)\w*\b.*\bor\b.*\b(instant|immediate|automatic)/i.test(t), need: 'whether the time is confirmed at once or needs approval' },
   'booking.pending_slot': { label: 'Pending slot rule', valid: (t) => /block|hold|lock|reserv|first|another|other|queue|waitlist|available/i.test(t), need: 'whether the slot stays available to others' },
 }
 const PAGE_FIELDS = new Set(['web.pages', 'web.remaining_pages'])

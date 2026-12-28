@@ -13,7 +13,7 @@ export interface ClauseCoverage {
 }
 
 const FILLER = new Set(
-  'a an the and or but of to for in on at by with is are be it this that we i you our your my me us them they will would can could should must need needs want wants like please also just build create make add include design develop deliver send supply provide edit prepare let have has do does no not only then so as from into using use each every new some any all launch later maybe'.split(' '),
+  'a an the and or but of to for in on at by with is are be it this that we i you our your my me us them they will would can could should must need needs want wants like please also just build create make add include design develop deliver send supply provide edit prepare let have has do does no not only then so as from into using use each every new some any all launch later maybe deadline price budget cost due'.split(' '),
 )
 
 export function clauseCoverage(source: Source, points: Point[], background: ReadonlySet<number> = new Set()): ClauseCoverage[] {

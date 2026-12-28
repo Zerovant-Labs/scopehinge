@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { decisionSchema, pointSchema } from '../../shared/schemas.ts'
+import { decisionSchema, pointSchema, reviewRequestSchema } from '../../shared/schemas.ts'
 import { clauseCoverage, sentenceQualifiers } from '../../src/core/coverage.ts'
 import { analyzeRequest, createSessionFromResult, validateEvidence } from '../../src/core/verify.ts'
 import { projectSession } from '../../src/core/project.ts'
@@ -166,5 +166,53 @@ describe('check the original', () => {
     expect(rows.map((c) => c.status)).toEqual(['background', 'unresolved', 'unresolved'])
     expect(rows[1]?.unmatched.join()).toMatch(/FastAPI backend/)
     expect(sentenceQualifiers(raw, raw.indexOf('blog'))?.isTentative).toBe(true)
+  })
+})
+
+describe('unfamiliar lists and qualifiers', () => {
+  it('keeps every listed feature beside the recognised ones', () => {
+    const r = run('Make a clinic site with a contact form and a pet photo wall. Do not add a blog.')
+    expect(r.scope).toMatch(/Contact form[\s\S]*Pet photo wall/)
+    expect(r.scope).not.toMatch(/blog/i)
+    expect(run('Add a booking form, a gallery, and a map.').scope).toMatch(/Map/)
+    expect(run('BUILD A BAKERY WEBSITE WITH A MENU AND ONLINE ORDERING!!!').scope).toMatch(/MENU[\s\S]*ONLINE ORDERING/i)
+    expect(run('Add a contact form with name and email fields.').scope).not.toMatch(/^Name$|^Email/m)
+  })
+
+  it('does not treat uncertainty as an exclusion, or a repair or condition as checkout work', () => {
+    const r = run('Not sure about login. Fix the checkout bug. If budget allows, add a store.')
+    expect(r.excluded).not.toMatch(/login/i)
+    expect(r.scope).not.toMatch(/login|store/i)
+    expect(r.fields).not.toContain('commerce.checkout')
+  })
+
+  it('detects a polarity conflict phrased as we do not need', () => {
+    const r = run("Include photography. We don't need photography.")
+    expect(r.fields[0]).toMatch(/^conflict\.polarity/)
+  })
+
+  it('does not duplicate a platform sentence as a task', () => {
+    const r = run('It needs to work on iPhone and Android.')
+    expect(r.scope).toBe('')
+    expect(r.projection.constraints.map((l) => l.text).join()).toMatch(/iPhone and Android/)
+  })
+})
+
+describe('input boundaries and replaced samples', () => {
+  it('R13 accepts exactly 8,000 characters and rejects 8,001', () => {
+    const at = (text: string) => reviewRequestSchema.safeParse({ requestId: 'r', revision: 1, text }).success
+    expect(at('a'.repeat(8000))).toBe(true)
+    expect(at('a'.repeat(8001))).toBe(false)
+  })
+
+  it('R24 leaves nothing of a sample after its feature is replaced', () => {
+    const r = run('Build a modern salon website with a loyalty stamp card and a price list. We need it ASAP.')
+    expect(r.scope).toMatch(/Loyalty stamp card[\s\S]*Price list/)
+    expect(r.projection.briefText).not.toMatch(/booking|photos|payments/i)
+  })
+
+  it('keeps probably and I think unresolved', () => {
+    const r = run('We will probably want a blog. I think we need a gallery.')
+    expect(r.scope).not.toMatch(/blog|gallery/i)
   })
 })

@@ -49,7 +49,7 @@ const tasks = (session: Session) => projectSession(session).builderTasks.map((l)
 
 describe('R15 tentative answers', () => {
   it('keeps uncertain, conditional, empty and bare answers open even via the reducer', () => {
-    for (const text of ['Maybe five pages. I am not sure yet.', 'Five pages if budget allows.', 'yes', 'TBD', '']) {
+    for (const text of ['Maybe five pages. I am not sure yet.', 'Five pages if budget allows.', 'Home, About?', 'Home and About, up to you.', 'yes', 'TBD', '']) {
       const asked = ask(start('Build a website.'), 'web.pages', 'Which pages or sections should be included at launch?')
       const answered = reply(asked.state, asked.decision.id, text)
       const request = { replyId: answered.replyId, destination: 'deliverable' as const, confirmed: true, acceptChange: true }
@@ -65,6 +65,16 @@ describe('R15 tentative answers', () => {
     const answered = reply(asked.state, asked.decision.id, 'Do not build a live chat.')
     const request = { replyId: answered.replyId, destination: 'deliverable' as const, excerpt: 'live chat', confirmed: true }
     expect(previewAnswer(must(answered.state.session), request, deps).status).toBe('open')
+  })
+})
+
+describe('booking answers', () => {
+  it('keeps an either-or or delegated choice open', () => {
+    for (const text of ['instant or approval, you decide', 'Instant confirmation or staff approval.']) {
+      const asked = ask(start('Build a website.'), 'booking.behaviour', 'How is a selected time confirmed?')
+      const answered = reply(asked.state, asked.decision.id, text)
+      expect(previewAnswer(must(answered.state.session), { replyId: answered.replyId, confirmed: true }, deps).status).toBe('open')
+    }
   })
 })
 

@@ -37,6 +37,26 @@ const FEATURES: Array<{ subject: string; label: string; pattern: RegExp }> = [
   { subject: 'animation', label: 'Animation', pattern: /\b(?:animation|animate)\b/i },
 ]
 
+const LIST_PARENTS = new Set(['contact_form', 'gallery', 'login', 'booking'])
+const PLATFORM_ONLY = /^(?:and\s+|also\s+)?(?:it|this|they|the (?:app|site|tool|script))\b/
+const NOT_AN_ITEM = /\b(?:we|i|you|they|it|will|is|are|be|no|not|without|for|by|to|on|at|of|with|in|from|if|when|launch|need|needs)\b|\d|[₹$€£]/i
+
+function listItems(text: string): Array<{ text: string; index: number }> {
+  const lead = /\b(?:with|add|include|including|plus)\s+/i.exec(text)
+  if (!lead) return []
+  const items: Array<{ text: string; index: number }> = []
+  let cursor = lead.index + lead[0].length
+  for (const part of text.slice(cursor).split(/(,\s*(?:and\s+)?|\s+(?:and|plus|&)\s+)/i)) {
+    const item = part.replace(/^(?:a|an|the|some)\s+/i, '').replace(/[\s.!?;:]+$/, '')
+    const index = cursor + part.indexOf(item)
+    cursor += part.length
+    if (/^(?:,\s*(?:and\s+)?|\s+(?:and|plus|&)\s+)$/i.test(part) || !item) continue
+    if (NOT_AN_ITEM.test(item) || item.split(/\s+/).length > 4 || findVagueTerms(item).length > 0) break
+    items.push({ text: item, index })
+  }
+  return items.length >= 2 ? items : []
+}
+
 export function listPageNames(text: string): string[] {
   const onlyList = /\bonly\b.*\bat launch\b/i.test(text)
   if (!/\bpages?\b/i.test(text) && !onlyList) return []
@@ -54,7 +74,7 @@ export function listPageNames(text: string): string[] {
 
 function isNegatedMention(norm: string, start: number, end: number): boolean {
   if (/^[\w ]{0,14}?\bnot\s+(?:required|needed|included|wanted)\b/.test(norm.slice(end))) return true
-  const negations = Array.from(norm.slice(0, start).matchAll(/\b(?:no|not(?!\s+only)|without|exclude|excluding|except|don't|never|skip)\b/g))
+  const negations = Array.from(norm.slice(0, start).matchAll(/\b(?:no|not(?!\s+(?:only|sure|certain|decided))|without|exclude|excluding|except|don't|never|skip)\b/g))
   const last = negations.at(-1)
   if (!last) return false
   const between = norm.slice(last.index + last[0].length, start)
@@ -69,7 +89,7 @@ export function isBackgroundClause(normalized: string): boolean {
 }
 
 function objectSubject(norm: string): string {
-  const m = /^(?:please\s+)?(?:(?:do not|don't)\s+(?:include|add|build)|add|include|build|create|need|want|no|without)\s+(?:a |an |the |any )?([a-z][a-z -]*)/.exec(norm)
+  const m = /^(?:please\s+)?(?:(?:we|i)\s+)?(?:(?:do not|don't|never)\s+(?:include|add|build|need|want)|add|include|build|create|need|want|no|without)\s+(?:a |an |the |any )?([a-z][a-z -]*)/.exec(norm)
   const object = m?.[1]?.replace(/\b(?:at launch|for now|later|yet|please)\b.*$/, '').trim().replace(/s$/, '')
   return object ? object.slice(0, 120) : 'general'
 }
@@ -303,7 +323,7 @@ function clauseDrafts(source: Source, clause: Clause, q: ClauseQualifiers, deps:
   if (site && !repair && !background) {
     const negated = isNegatedMention(norm, site.index, site.index + site[0].length)
     if (!negated) {
-      const described = /\b(?:(?:salon|portfolio)\s+)?(?:landing page|homepage|web ?site|web app|site)\b/i.exec(text)
+      const described = /(?:\b(?:a|an|our)\s+(?:[\p{L}-]+\s+){0,3})?\b(?:landing page|homepage|web ?site|web app|site)\b/iu.exec(text)
       addWork({
         kind: 'task',
         label: /\bsalon\b/.test(norm)
@@ -341,6 +361,22 @@ function clauseDrafts(source: Source, clause: Clause, q: ClauseQualifiers, deps:
       phase: q.phase ?? (f.subject === 'booking' ? 'launch' : null),
       subject: f.subject,
     })
+  }
+
+  const listed = work.some((p) => p.subject === 'website' || LIST_PARENTS.has(p.subject ?? ''))
+  if (listed && !q.isExclusion && !q.isTentative && !q.isConditional && !repair && !proofread && names.length === 0) {
+    for (const item of listItems(text)) {
+      const start = clause.start + item.index
+      const end = start + item.text.length
+      if (work.some((p) => p.subject !== 'website' && p.spans.some((s) => s.start < end && s.end > start))) continue
+      addWork({
+        kind: 'task',
+        label: item.text.charAt(0).toUpperCase() + item.text.slice(1),
+        spans: [phrase(item.index, item.text.length)],
+        subject: item.text.toLowerCase().slice(0, 120),
+        reason: 'Listed feature requested explicitly.',
+      })
+    }
   }
 
   if (/\b(?:staff approve|approve each request|slot unavailable|until they decide|multiple visitors can request)\b/.test(norm)) {
@@ -482,7 +518,8 @@ function clauseDrafts(source: Source, clause: Clause, q: ClauseQualifiers, deps:
   }
 
   const milestoneOnly = (relative || dates.length > 0) && MILESTONE_ONLY.test(norm)
-  if (work.length === 0 && !background && !milestoneOnly) {
+  const describesPlatform = platform !== null && PLATFORM_ONLY.test(norm)
+  if (work.length === 0 && !background && !milestoneOnly && !describesPlatform) {
     if (q.isExclusion) {
       addWork({ kind: 'exclusion', label: wholeText, polarity: 'negative', subject: objectSubject(norm) })
     } else if (WORK_VERB.test(norm) || NEED.test(norm) || q.isTentative) {

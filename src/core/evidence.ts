@@ -2,7 +2,7 @@ import { sentenceQualifiers } from './coverage.ts'
 import type { EngineDeps, Point, Session, Source, Span } from './types.ts'
 
 export const NEGATION = /\b(no|not|don['’]?t|doesn['’]?t|won['’]?t|without|never|exclude[ds]?|excluding|skip)\b/i
-export const TENTATIVE = /\b(maybe|perhaps|possibly|might|could be|not sure|unsure|not certain|tbd|to be decided|don['’]?t know|probably|i think|whatever|either (is|works|one|will do))\b|\?\s*$/i
+export const TENTATIVE = /\b(maybe|perhaps|possibly|might|could be|not sure|unsure|not certain|tbd|to be decided|don['’]?t know|probably|i think|whatever|either (is|works|one|will do|way)|you (decide|choose)|up to you|your (call|choice))\b|\?\s*$/i
 export const CONDITIONAL = /\b(if|unless|depending|depends|subject to|once)\b/i
 
 export function spanAt(source: Source, start: number, end: number): Span {

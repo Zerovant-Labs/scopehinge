@@ -6,6 +6,8 @@ export function buildCommerceDecisions(points: Point[], deps: EngineDeps): Decis
       p.polarity === 'positive' &&
       p.modality !== 'negative' &&
       p.modality !== 'uncertain' &&
+      p.modality !== 'conditional' &&
+      !/^(?:please\s+)?(?:fix|repair|debug)\b/i.test(p.label) &&
       p.phase !== 'later' &&
       p.kind === 'task' &&
       (p.subject === 'payments' || /\bonline payments?|checkout|cart|store|ecommerce\b/i.test(p.label)),
