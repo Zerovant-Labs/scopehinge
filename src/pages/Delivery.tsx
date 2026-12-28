@@ -4,18 +4,30 @@ import { ExternalLink } from 'lucide-react'
 import type { DeliveryAttempt } from '../core/types.ts'
 import { validateSafeExternalUrl } from '../io/portable.ts'
 import { useSession } from '../state/commands.ts'
+import { selectVersionChecks } from '../state/selectors.ts'
+
+const EMPTY = { previewUrl: '', reviewSteps: '', notes: '' }
+
+const OUTCOMES: Record<DeliveryAttempt['outcome'], string> = {
+  submitted: 'Submitted for review',
+  passed_reported: 'Reported pass',
+  correction_requested: 'Correction requested',
+  extra_proposed: 'Proposed extra (out of scope)',
+}
 
 export function Delivery() {
+  const { state } = useSession()
+  return <DeliveryScreen key={state.session?.id} />
+}
+
+function DeliveryScreen() {
   const { state, dispatch } = useSession()
   const session = state.session
 
   const [selectedVersionId, setSelectedVersionId] = useState('')
-  const [previewUrl, setPreviewUrl] = useState('')
-  const [reviewSteps, setReviewSteps] = useState('')
-  const [notes, setNotes] = useState('')
   const [outcome, setOutcome] = useState<DeliveryAttempt['outcome']>('submitted')
   const [externalPaymentNote, setExternalPaymentNote] = useState('')
-  const [urlError, setUrlError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
   if (!session || session.agreementVersions.length === 0) {
     return (
@@ -39,29 +51,44 @@ export function Delivery() {
   const activeVersion = session.agreementVersions.find((v) => v.id === activeVersionId) ?? fallbackVersion
   const attempts = session.deliveryAttempts.filter((a) => a.agreementVersionId === activeVersionId)
 
+  const checks = selectVersionChecks(activeVersion)
+  const draft = session.drafts?.delivery?.[activeVersionId] ?? { ...EMPTY, checkIds: checks.map((c) => c.id) }
+
+  function update(patch: Partial<typeof draft>) {
+    dispatch({ type: 'SET_DELIVERY_DRAFT', versionId: activeVersionId, draft: { ...draft, ...patch } })
+  }
+
   function handleAddAttempt(e: React.FormEvent) {
     e.preventDefault()
-    const check = validateSafeExternalUrl(previewUrl)
-    if (!check.ok) {
-      setUrlError(check.error)
-      return
+    const check = validateSafeExternalUrl(draft.previewUrl)
+    if (!check.ok) return setError(check.error)
+    const previewUrl = check.url || null
+    const reviewSteps = draft.reviewSteps.trim()
+    const notes = draft.notes.trim()
+    if (!previewUrl && reviewSteps.length < 10) {
+      return setError('Add an HTTPS preview URL or at least 10 characters of inspection steps.')
     }
-    setUrlError(null)
+    if ((outcome === 'correction_requested' || outcome === 'extra_proposed') && !notes) {
+      return setError('Describe the correction or extra in the note.')
+    }
+    const last = attempts[attempts.length - 1]
+    if (last && last.previewUrl === previewUrl && last.reviewSteps === reviewSteps && last.notes === notes && last.outcome === outcome) {
+      return setError(`Same as attempt #${last.attemptNumber}. Nothing was logged.`)
+    }
+    setError(null)
     dispatch({
       type: 'ADD_DELIVERY_ATTEMPT',
       attempt: {
         agreementVersionId: activeVersionId,
-        checkIds: activeVersion.terms.scope,
-        previewUrl: check.url || null,
-        reviewSteps: reviewSteps.trim(),
-        notes: notes.trim(),
+        checkIds: draft.checkIds,
+        previewUrl,
+        reviewSteps,
+        notes,
         outcome,
         externalPaymentNote: externalPaymentNote.trim() || null,
       },
     })
-    setPreviewUrl('')
-    setReviewSteps('')
-    setNotes('')
+    update({ ...EMPTY, checkIds: checks.map((c) => c.id) })
     setExternalPaymentNote('')
     dispatch({ type: 'NOTIFY', message: 'Delivery attempt logged locally (manual record).', tone: 'success' })
   }
@@ -92,18 +119,32 @@ export function Delivery() {
       <div className="review-grid">
         <form onSubmit={handleAddAttempt} className="surface-panel p-6 space-y-4">
           <h2 className="text-lg font-semibold" style={{ fontFamily: 'var(--font-sans)' }}>Record delivery attempt</h2>
+          {checks.length > 0 && (
+            <fieldset>
+              <legend className="text-xs font-semibold mb-1">Items covered by this attempt</legend>
+              {checks.map((c) => (
+                <label key={c.id} className="flex min-h-[44px] items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={draft.checkIds.includes(c.id)}
+                    onChange={(e) => update({ checkIds: e.target.checked ? [...draft.checkIds, c.id] : draft.checkIds.filter((id) => id !== c.id) })}
+                  />
+                  {c.text}
+                </label>
+              ))}
+            </fieldset>
+          )}
           <div>
-            <label htmlFor="del-url" className="block text-xs font-semibold mb-1">Optional HTTPS preview URL</label>
-            <input id="del-url" className="field-input text-sm" value={previewUrl} onChange={(e) => setPreviewUrl(e.target.value)} placeholder="https://example.com/preview" />
-            {urlError && <p className="mt-1 text-xs font-medium" style={{ color: 'var(--color-danger)' }}>{urlError}</p>}
+            <label htmlFor="del-url" className="block text-xs font-semibold mb-1">HTTPS preview URL</label>
+            <input id="del-url" className="field-input text-sm" value={draft.previewUrl} onChange={(e) => update({ previewUrl: e.target.value })} placeholder="https://example.com/preview" />
           </div>
           <div>
             <label htmlFor="del-steps" className="block text-xs font-semibold mb-1">How to inspect / reproduce</label>
-            <textarea id="del-steps" rows={3} className="field-textarea text-sm" value={reviewSteps} onChange={(e) => setReviewSteps(e.target.value)} />
+            <textarea id="del-steps" rows={3} className="field-textarea text-sm" value={draft.reviewSteps} onChange={(e) => update({ reviewSteps: e.target.value })} />
           </div>
           <div>
             <label htmlFor="del-notes" className="block text-xs font-semibold mb-1">Correction note or summary</label>
-            <textarea id="del-notes" rows={2} className="field-textarea text-sm" value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <textarea id="del-notes" rows={2} className="field-textarea text-sm" value={draft.notes} onChange={(e) => update({ notes: e.target.value })} />
           </div>
           <div>
             <label htmlFor="del-outcome" className="block text-xs font-semibold mb-1">Review status (manual)</label>
@@ -118,6 +159,7 @@ export function Delivery() {
             <label htmlFor="del-pay" className="block text-xs font-semibold mb-1">External payment note (optional)</label>
             <input id="del-pay" className="field-input text-sm" value={externalPaymentNote} onChange={(e) => setExternalPaymentNote(e.target.value)} placeholder="e.g. Reported externally via bank transfer" />
           </div>
+          {error && <p role="alert" className="text-xs font-medium" style={{ color: 'var(--color-danger)' }}>{error}</p>}
           <button type="submit" className="btn-primary">Log attempt #{attempts.length + 1}</button>
         </form>
 
@@ -125,9 +167,9 @@ export function Delivery() {
           <h2 className="text-lg font-semibold" style={{ fontFamily: 'var(--font-sans)' }}>
             Attempts for v{activeVersion.versionNumber}
           </h2>
-          {activeVersion.terms.scope.length > 0 && (
+          {checks.length > 0 && (
             <ul className="list-disc pl-5 text-sm">
-              {activeVersion.terms.scope.map((item, index) => <li key={index}>{item}</li>)}
+              {checks.map((c) => <li key={c.id}>{c.text}</li>)}
             </ul>
           )}
           {activeVersion.terms.deliveryCriteria && <p className="text-sm">{activeVersion.terms.deliveryCriteria}</p>}
@@ -141,8 +183,16 @@ export function Delivery() {
                 <article key={a.id} className="rounded-xl border p-4 space-y-1.5 text-sm" style={{ borderColor: 'var(--color-border)' }}>
                   <div className="flex flex-wrap justify-between gap-2">
                     <span className="font-semibold">Attempt #{a.attemptNumber}</span>
-                    <span className="status-pill status-missing capitalize">{a.outcome.replace('_', ' ')}</span>
+                    <span className="status-pill status-missing">{OUTCOMES[a.outcome]}</span>
                   </div>
+                  <p className="text-xs" style={{ color: 'var(--color-secondary)' }}>
+                    Version {activeVersion.versionNumber} · {new Date(a.createdAt).toLocaleString()} · outcome recorded by you
+                  </p>
+                  {a.checkIds.length > 0 && (
+                    <p className="text-xs">
+                      Covers: {checks.filter((c) => a.checkIds.includes(c.id)).map((c) => c.text).join('; ')}
+                    </p>
+                  )}
                   {a.previewUrl && (
                     <a
                       href={a.previewUrl}
