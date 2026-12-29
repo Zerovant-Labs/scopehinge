@@ -1,3 +1,4 @@
+import { reveal } from './reveal.ts'
 import { useCallback, useEffect, useState } from 'react'
 import { canStoreLinks, linksFor, removeLink, saveLink } from '../io/links.ts'
 import { saveProject } from '../io/projects.ts'
@@ -199,7 +200,7 @@ export function ProposalLink({ projectId, version, unresolved, blockers }: Propo
           </div>
         )
       ) : preview ? (
-        <div className="space-y-2">
+        <div ref={reveal} className="space-y-2">
           <p className="text-xs font-semibold">
             Only this goes to the server. It is deleted after 72 hours or when you close the link.
           </p>

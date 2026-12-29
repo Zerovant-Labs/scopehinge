@@ -6,9 +6,9 @@ Verified on 29 December 2026 using macOS arm64, Node 24.24.0 and Chromium, on br
 |---|---|---|
 | Fresh install | `npm ci` | Passed |
 | Types and lint | `npm run typecheck`, `npm run lint` | Passed |
-| Engine, answers, projects and Worker | `npm test` | 84 passed over 7 files |
+| Engine, answers, projects and Worker | `npm test` | 89 passed over 9 files |
 | Production bundle | `npm run build` | Passed. Main chunk 779 kB (248 kB gzip), over Vite's 500 kB warning |
-| Browser end to end | `npm run test:e2e -- --workers=2` | 32 passed, desktop and mobile-emulated Chromium, against a local `wrangler dev` |
+| Browser end to end | `npm run test:e2e -- --workers=2` | 36 passed, desktop and mobile-emulated Chromium, against a local `wrangler dev` |
 | Deploy dry run | `npx wrangler deploy --dry-run` | Passed. Nothing deployed |
 | Rust contract | unchanged in this round | Last run 28 December 2026: 4 tests passed |
 
@@ -17,7 +17,7 @@ Verified on 29 December 2026 using macOS arm64, Node 24.24.0 and Chromium, on br
 - Privacy sentinels are asserted on the proposal allowlist, not swept across copy, print and network together.
 - First-response-wins is proven by a unit fake and one manual local smoke with six concurrent submits.
 - Switching projects during a slow request, and print matching the selected draft, are not asserted.
-- Firefox, WebKit, physical devices, screen readers and a live Groq call are untested.
+- Firefox, WebKit, physical devices and screen readers are untested. One live Groq call with synthetic text returned 200 in 1.4 s on 29 December 2026.
 
 ## Self-run evaluation (28 December 2026, earlier build)
 

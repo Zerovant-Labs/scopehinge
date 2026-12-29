@@ -1,3 +1,4 @@
+import { AiAssist } from '../ui/AiAssist.tsx'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
@@ -41,6 +42,8 @@ export function Questions() {
         <CopyButton text={projection.selectedMessage} label="Copy message" variant="primary" />
       </div>
 
+      <AiAssist />
+
       <div className="review-grid">
         <section className="surface-panel p-6 space-y-4">
           <div>
@@ -62,6 +65,9 @@ export function Questions() {
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-technical text-xs font-semibold" style={{ color: 'var(--color-brand)' }}>
                     Q{index + 1}
+                    {q.privateReason.startsWith('AI suggestion.') && (
+                      <span className="ml-2 rounded-full bg-[var(--color-ink)] px-2 py-0.5 text-[11px] text-white">AI</span>
+                    )}
                   </span>
                   <div className="flex items-center gap-1">
                     <button

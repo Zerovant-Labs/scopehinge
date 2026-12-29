@@ -1,6 +1,10 @@
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ArrowRight } from 'lucide-react'
+import { motion } from 'motion/react'
+import { HeroScene } from '../illustrations/HeroScene.tsx'
+import { Landing } from '../ui/Landing.tsx'
+import { Preloader } from '../ui/Preloader.tsx'
 import { MAX_SOURCE_CHARS, SAMPLE_REQUESTS } from '../../shared/constants.ts'
 import { useSession } from '../state/commands.ts'
 import type { SourceOrigin } from '../core/types.ts'
@@ -9,7 +13,6 @@ import { ImportButton } from '../ui/ImportButton.tsx'
 import { RecentProjects, ReplaceDialog } from '../ui/Projects.tsx'
 import { currentRaw } from '../io/projects.ts'
 import { ParticleField } from '../fx/ParticleField.tsx'
-import { HeroScene } from '../illustrations/HeroScene.tsx'
 
 export function Home() {
   const { state, dispatch } = useSession()
@@ -56,25 +59,26 @@ export function Home() {
   }
 
   return (
-    <div className="py-2 md:py-6">
-      <div className="max-w-3xl mb-6 md:mb-8">
-        <h1 className="page-title mb-3" tabIndex={-1}>
-          What needs to be clear before you quote?
+    <div>
+      <Preloader />
+      <motion.div className="mb-4" initial={{ y: 18 }} animate={{ y: 0 }} transition={{ duration: 0.6, delay: 0.7 }}>
+        <h1 className="hero-title mb-2" tabIndex={-1}>
+          What needs to be clear <span className="hero-accent">before you quote?</span>
         </h1>
         <p className="text-[16px] md:text-[18px] leading-relaxed" style={{ color: 'var(--color-secondary)' }}>
           Paste a client request to get an editable brief, a checklist and questions worth asking.
         </p>
         {state.session && (
-          <div className="mt-4">
+          <div className="mt-3">
             <Link to="/review" className="btn-secondary text-sm">
               <span>Resume review: {state.session.title}</span>
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
         )}
-      </div>
+      </motion.div>
 
-      <div className="relative isolate grid grid-cols-1 lg:grid-cols-[minmax(0,820px)_1fr] gap-6 lg:gap-8 items-start">
+      <div className="relative isolate grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)] gap-4 lg:gap-6 items-start">
         <ParticleField density={0.8} />
         <section className="surface-panel-active p-5 md:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -122,7 +126,7 @@ export function Home() {
             placeholder="Paste an email, chat message, or brief from a client..."
             aria-invalid={Boolean(error)}
             aria-describedby={error ? 'input-error privacy-hint' : 'privacy-hint'}
-            className="field-textarea min-h-[190px] md:min-h-[220px]"
+            className="field-textarea min-h-[140px] md:min-h-[160px]"
           />
 
           {error && (
@@ -166,15 +170,23 @@ export function Home() {
           </div>
         </section>
 
-        <aside className="hidden lg:flex flex-col items-start gap-3 pt-4">
-          <HeroScene />
-          <p className="text-sm max-w-[340px]" style={{ color: 'var(--color-secondary)' }}>
-            ScopeHinge separates confirmed requests, unclear wording, exclusions and missing decisions — linked to exact quotes from your message.
+        <aside className="hidden lg:flex flex-col items-center gap-3 pt-6">
+          <div className="hero-float w-full">
+            <HeroScene />
+          </div>
+          <p className="text-sm text-center max-w-[340px]" style={{ color: 'var(--color-secondary)' }}>
+            Confirmed requests, unclear wording, exclusions and missing decisions, each linked to your client's exact words.
           </p>
         </aside>
       </div>
 
       <RecentProjects />
+      <Landing
+        onStart={() => {
+          window.scrollTo({ top: 0 })
+          textareaRef.current?.focus({ preventScroll: true })
+        }}
+      />
       <ReplaceDialog pending={pendingReview} onClose={() => setPendingReview(null)} />
 
       <ConfirmationDialog

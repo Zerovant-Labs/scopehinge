@@ -1,3 +1,4 @@
+import type { AiInsight } from '../../shared/schemas.ts'
 import { MAX_UNDO_ENTRIES } from '../../shared/constants.ts'
 import type {
   AgreementTerms,
@@ -26,6 +27,7 @@ export interface AppState {
   session: Session | null
   undoStack: Session[]
   toast: { id: number; message: string; tone: 'neutral' | 'success' | 'warning' } | null
+  aiInsights: Array<AiInsight & { id: string }>
   aiSuggestions: Array<{
     id: string
     exactQuote: string
@@ -43,6 +45,7 @@ export const initialAppState: AppState = {
   undoStack: [],
   toast: null,
   aiSuggestions: [],
+  aiInsights: [],
 }
 
 export type AppAction =
@@ -62,7 +65,7 @@ export type AppAction =
   | { type: 'EDIT_QUESTION'; decisionId: string; text: string }
   | { type: 'SET_QUESTION_GREETING'; greeting: string }
   | { type: 'ADD_QUESTION'; decisionId: string }
-  | { type: 'ADD_CUSTOM_QUESTION'; prompt: string }
+  | { type: 'ADD_CUSTOM_QUESTION'; prompt: string; reason?: string }
   | { type: 'REMOVE_QUESTION'; decisionId: string }
   | { type: 'REORDER_QUESTION'; decisionId: string; direction: 'up' | 'down' }
   | { type: 'REVIEW_REPLY'; decisionId: string; replyText: string; prediction: string; comparison: ManualReply['comparison'] }
@@ -86,7 +89,7 @@ export type AppAction =
   | { type: 'SET_DELIVERY_DRAFT'; versionId: string; draft: DeliveryDraft }
   | { type: 'SET_REPLY_DRAFT'; decisionId: string; text: string }
   | { type: 'IMPORT_AGREEMENT'; agreement: AgreementVersion }
-  | { type: 'SET_AI_SUGGESTIONS'; sessionId: string; sourceRevision: number; editRevision: number; suggestions: AppState['aiSuggestions'] }
+  | { type: 'SET_AI_SUGGESTIONS'; sessionId: string; sourceRevision: number; editRevision: number; suggestions: AppState['aiSuggestions']; insights: AppState['aiInsights'] }
   | { type: 'DISMISS_AI_SUGGESTION'; id: string }
   | { type: 'NOTIFY'; message: string; tone?: 'neutral' | 'success' | 'warning' }
   | { type: 'CLEAR_TOAST' }
@@ -123,6 +126,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         session,
         undoStack: [],
         aiSuggestions: [],
+        aiInsights: [],
       }
     }
 
@@ -148,6 +152,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         session: fresh,
         undoStack: pushUndo(state.undoStack, state.session),
         aiSuggestions: [],
+        aiInsights: [],
       }
     }
 
@@ -408,7 +413,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         pointIds: [],
         affectedTaskIds: [],
         prompt: action.prompt.trim(),
-        privateReason: 'Custom question added by reviewer.',
+        privateReason: action.reason ?? 'Custom question added by reviewer.',
         priorityTier: 4,
         sourceOrder: state.session.decisions.length,
         applicable: true,
@@ -715,6 +720,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         session: action.session,
         undoStack: [],
         aiSuggestions: [],
+        aiInsights: [],
       }
     }
 
@@ -739,12 +745,13 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       if (state.session?.id !== action.sessionId || state.session.sourceRevision !== action.sourceRevision || state.session.editRevision !== action.editRevision) {
         return state
       }
-      return { ...state, aiSuggestions: action.suggestions }
+      return { ...state, aiSuggestions: action.suggestions, aiInsights: action.insights }
 
     case 'DISMISS_AI_SUGGESTION':
       return {
         ...state,
         aiSuggestions: state.aiSuggestions.filter((s) => s.id !== action.id),
+        aiInsights: state.aiInsights.filter((s) => s.id !== action.id),
       }
 
     case 'NOTIFY':

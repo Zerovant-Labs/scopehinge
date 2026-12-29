@@ -16,6 +16,8 @@ interface RoomRecord {
 
 export type RoomOperation =
   | ({ action: 'create' } & RoomRecord)
+  | { action: 'cooldown'; claim: boolean; ms: number }
+  | { action: 'release' }
   | { action: 'read'; token: string }
   | { action: 'revoke'; token: string }
   | { action: 'respond'; token: string; answers?: string[]; decision?: 'agree' | 'changes'; reason?: string }
@@ -30,6 +32,20 @@ export class QuestionRoom {
   async fetch(request: Request): Promise<Response> {
     const op = (await request.json()) as RoomOperation
     const storage = this.state.storage
+    if (op.action === 'release') {
+      await this.destroy()
+      return jsonResponse({ ok: true })
+    }
+    if (op.action === 'cooldown') {
+      const until = (await storage.get<number>('until')) ?? 0
+      const retryAfter = Math.max(0, Math.ceil((until - Date.now()) / 1000))
+      if (!retryAfter && op.claim) {
+        await storage.put('until', Date.now() + op.ms)
+        await storage.setAlarm(Date.now() + op.ms)
+      }
+      return jsonResponse({ retryAfter })
+    }
+
     const record = await storage.get<RoomRecord>('record')
 
     if (op.action === 'create') {

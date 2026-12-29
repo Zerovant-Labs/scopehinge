@@ -102,6 +102,21 @@ export function Brief() {
               Builder task checklist
             </h2>
             <CopyButton text={projection.checklistText} label="Copy checklist" />
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => {
+                const url = URL.createObjectURL(new Blob([brief?.text ?? ''], { type: 'text/markdown' }))
+                const link = document.createElement('a')
+                link.href = url
+                link.download = 'brief.md'
+                link.click()
+                URL.revokeObjectURL(url)
+              }}
+            >
+              Download .md
+            </button>
+            <Link to="/changes" className="btn-secondary">Check a change</Link>
           </div>
           <p className="text-xs" style={{ color: 'var(--color-secondary)' }}>
             Checkboxes track confirmed builder tasks only — never client inputs, exclusions, or ceilings.

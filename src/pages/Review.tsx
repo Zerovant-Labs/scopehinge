@@ -1,10 +1,10 @@
+import { reveal } from '../ui/reveal.ts'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Pencil, Sparkles, Undo2 } from 'lucide-react'
+import { Pencil, Undo2 } from 'lucide-react'
 import type { Point, StatusFilter } from '../core/types.ts'
-import { findSpanInRaw } from '../core/source.ts'
 import { DecisionFork } from '../illustrations/DecisionFork.tsx'
-import { fetchCapabilities, requestAdditionalDetails } from '../io/ai.ts'
+import { AiAssist } from '../ui/AiAssist.tsx'
 import { useSession } from '../state/commands.ts'
 import {
   selectBrief,
@@ -15,7 +15,7 @@ import {
   selectFilteredPoints,
   selectTopDecision,
 } from '../state/selectors.ts'
-import { ConfirmationDialog, Modal } from '../ui/ConfirmationDialog.tsx'
+import { Modal } from '../ui/ConfirmationDialog.tsx'
 import { CopyButton } from '../ui/CopyButton.tsx'
 import { FactRow } from '../ui/FactRow.tsx'
 import { Inspector } from '../ui/Inspector.tsx'
@@ -39,11 +39,6 @@ export function Review() {
   const [manualKind, setManualKind] = useState<Point['kind']>('task')
   const [manualOwner, setManualOwner] = useState<Point['owner']>('builder')
   const [manualReason, setManualReason] = useState('')
-  const [aiCap, setAiCap] = useState<{ aiEnabled: boolean; model: string }>({ aiEnabled: false, model: 'local-only' })
-  const [aiConsentOpen, setAiConsentOpen] = useState(false)
-  const [aiBusy, setAiBusy] = useState(false)
-  const aiAbortRef = useRef<AbortController | null>(null)
-  const activeReqIdRef = useRef<string | null>(null)
 
   const session = state.session
   const source = selectCurrentSource(session)
@@ -57,14 +52,6 @@ export function Review() {
     headingRef.current?.focus()
   }, [])
 
-  useEffect(() => {
-    const controller = new AbortController()
-    void fetchCapabilities(controller.signal).then(setAiCap)
-    return () => {
-      controller.abort()
-      aiAbortRef.current?.abort()
-    }
-  }, [])
 
   if (!session || !source) {
     return (
@@ -96,50 +83,8 @@ export function Review() {
   const unresolvedClauses = coverage.filter((c) => c.status === 'unresolved').length
   const replySourceIds = new Set(session.sources.filter((s) => s.origin === 'manualReply').map((s) => s.id))
 
-  async function runAiCheck() {
-    if (!session || !source) return
-    setAiConsentOpen(false)
-    aiAbortRef.current?.abort()
-    const controller = new AbortController()
-    aiAbortRef.current = controller
-    const reqId = `req_${crypto.randomUUID().slice(0, 8)}`
-    activeReqIdRef.current = reqId
-    const sentSourceRev = session.sourceRevision
-    const sentEditRev = session.editRevision
-    setAiBusy(true)
-    const res = await requestAdditionalDetails(
-      { requestId: reqId, revision: sentSourceRev, text: source.raw },
-      controller.signal,
-    )
-    setAiBusy(false)
-    if (controller.signal.aborted || activeReqIdRef.current !== reqId) return
-    if (!res.ok) {
-      dispatch({ type: 'NOTIFY', message: res.error, tone: 'warning' })
-      return
-    }
-    if (res.requestId !== reqId || res.revision !== sentSourceRev) return
-    const existingQuotes = new Set(session.points.flatMap((p) => p.spans.map((s) => s.exact.toLowerCase())))
-    const valid = res.candidates
-      .filter((c) => !existingQuotes.has(c.exactQuote.toLowerCase()))
-      .filter((c) => findSpanInRaw(source, c.exactQuote, c.contextBefore, c.contextAfter) !== null)
-      .map((c, idx) => ({
-        id: `ai_${reqId}_${idx}`,
-        exactQuote: c.exactQuote,
-        label: c.label,
-        kind: c.kind,
-        owner: c.owner,
-        modality: c.modality,
-      }))
-    dispatch({ type: 'SET_AI_SUGGESTIONS', sessionId: session.id, sourceRevision: sentSourceRev, editRevision: sentEditRev, suggestions: valid })
-    dispatch({
-      type: 'NOTIFY',
-      message: valid.length > 0 ? `${valid.length} candidate suggestion(s) ready for review.` : 'No additional uncaptured details found.',
-      tone: 'neutral',
-    })
-  }
-
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2 min-w-0">
           {editingTitle ? (
@@ -219,10 +164,39 @@ export function Review() {
             sources={session.sources}
             showBookingScene={showBookingScene}
           />
+      <div className="surface-panel flex flex-wrap items-center gap-3 px-5 py-3 text-sm">
+        <span className="font-semibold">
+          {session.points.filter((x) => x.status === 'confirmed').length} settled · {openDecisions.length} to ask
+        </span>
+        <progress
+          aria-label="Settled details"
+          className="scope-progress flex-1 min-w-[140px]"
+          max={session.points.filter((x) => x.status === 'confirmed').length + openDecisions.length || 1}
+          value={session.points.filter((x) => x.status === 'confirmed').length}
+        />
+        {unresolvedClauses > 0 && (
+          <button
+            type="button"
+            className="btn-secondary text-xs"
+            onClick={() => {
+              const panel = document.getElementById('check-original') as HTMLDetailsElement | null
+              if (!panel) return
+              panel.open = true
+              panel.querySelector('summary')?.focus({ preventScroll: true })
+              reveal(panel)
+            }}
+          >
+            Check {unresolvedClauses} unresolved ↓
+          </button>
+        )}
+        <Link to="/changes" className="btn-ghost text-xs">Client asked for more?</Link>
+      </div>
+
+      <AiAssist />
         </div>
 
-        <div className="space-y-5 min-w-0">
-          <section className="surface-panel-active p-5 md:p-6">
+        <div className="space-y-3 min-w-0">
+          <section className="surface-panel-active p-4 md:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
               <h2
                 className="text-2xl font-semibold"
@@ -341,7 +315,7 @@ export function Review() {
               </div>
             )}
 
-            <div ref={listRef} className="divide-y divide-[var(--color-border)]">
+            <div ref={listRef} className="fact-grid">
               {filteredPoints.map((pt) => (
                 <div
                   key={pt.id}
@@ -372,64 +346,9 @@ export function Review() {
               )}
             </div>
 
-            {aiCap.aiEnabled && (
-              <div className="mt-4 pt-4 border-t flex flex-wrap items-center justify-between gap-2" style={{ borderColor: 'var(--color-border)' }}>
-                <span className="text-xs" style={{ color: 'var(--color-secondary)' }}>
-                  Optional check via Groq ({aiCap.model}). Requires explicit consent each time.
-                </span>
-                <button
-                  type="button"
-                  disabled={aiBusy}
-                  onClick={() => setAiConsentOpen(true)}
-                  className="btn-secondary text-xs"
-                >
-                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{aiBusy ? 'Checking…' : 'Find additional details'}</span>
-                </button>
-              </div>
-            )}
-
-            {state.aiSuggestions.length > 0 && (
-              <div className="mt-4 rounded-xl border p-4 space-y-2" style={{ borderColor: 'var(--color-border)', backgroundColor: '#FAF9FE' }}>
-                <h3 className="text-sm font-semibold">Candidate suggestions (unverified)</h3>
-                {state.aiSuggestions.map((s) => (
-                  <div key={s.id} className="flex flex-wrap items-center justify-between gap-2 text-sm border-t pt-2" style={{ borderColor: 'var(--color-border)' }}>
-                    <div>
-                      <p className="font-medium">{s.label}</p>
-                      <p className="text-xs" style={{ color: 'var(--color-secondary)' }}>“{s.exactQuote}”</p>
-                    </div>
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        className="btn-secondary text-xs"
-                        onClick={() => {
-                          dispatch({
-                            type: 'ADD_MANUAL_POINT',
-                            label: s.label,
-                            kind: s.kind,
-                            owner: s.owner,
-                            reason: `Candidate quote: "${s.exactQuote}". Verify before confirming.`,
-                          })
-                          dispatch({ type: 'DISMISS_AI_SUGGESTION', id: s.id })
-                        }}
-                      >
-                        Add as provisional
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-ghost text-xs"
-                        onClick={() => dispatch({ type: 'DISMISS_AI_SUGGESTION', id: s.id })}
-                      >
-                        Dismiss
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
           </section>
 
-          <details className="surface-panel p-5">
+          <details id="check-original" className="surface-panel p-5">
             <summary className="flex min-h-[44px] cursor-pointer items-center font-semibold">
               Check the original ({unresolvedClauses} unresolved)
             </summary>
@@ -568,7 +487,6 @@ export function Review() {
             onSubmit={(e) => {
               e.preventDefault()
               if (!sourceDraft.trim()) return
-              aiAbortRef.current?.abort()
               dispatch({ type: 'REPLACE_SOURCE', text: sourceDraft, origin: 'pasted' })
               setShowEditSource(false)
               dispatch({ type: 'NOTIFY', message: 'Source updated and re-analysed. Previous version kept in Undo.', tone: 'success' })
@@ -649,14 +567,6 @@ export function Review() {
         </Modal>
       )}
 
-      <ConfirmationDialog
-        open={aiConsentOpen}
-        title="Send text to Groq for candidate extraction?"
-        description={`Only the original message (${source.raw.length} characters) will be sent via the same-origin Worker to Groq (${aiCap.model}). Remove sensitive details first. Private notes and agreements are never sent.`}
-        confirmLabel="Send once"
-        onCancel={() => setAiConsentOpen(false)}
-        onConfirm={() => void runAiCheck()}
-      />
     </div>
   )
 }

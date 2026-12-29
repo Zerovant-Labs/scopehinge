@@ -1,3 +1,4 @@
+import { reveal } from './reveal.ts'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { questionsSchema } from '../../shared/room.ts'
 import { canStoreLinks, linksFor, removeLink, saveLink } from '../io/links.ts'
@@ -173,7 +174,7 @@ export function ClientLink({ session, questions }: ClientLinkProps) {
         const done = received(link)
         const expired = isExpired(link)
         return (
-          <div key={link.room} className="rounded-xl border p-4 space-y-2" style={border}>
+          <div key={link.room} ref={reveal} className="rounded-xl border p-4 space-y-2" style={border}>
             <label className="block text-xs font-semibold">
               Client link {i + 1}
               <input readOnly value={url} className="field-input mt-1 text-sm font-technical" onFocus={(e) => e.target.select()} />

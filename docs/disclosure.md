@@ -14,5 +14,5 @@
 
 - React, React Router, Zod, Lucide React, Motion for React (`motion/react`), GSAP and `@gsap/react` (GSAP standard license), Tailwind CSS (`@tailwindcss/vite`), Vite, Vitest, Playwright, axe-core, Wrangler.
 - Locally bundled fonts via Fontsource: DM Sans Variable, Fraunces Variable, DM Mono.
-- Optional server extraction targets Groq (`openai/gpt-oss-20b`) only when explicitly enabled by an operator with per-request user consent. See https://console.groq.com/docs/your-data for provider data controls.
+- AI suggestions use Groq (`openai/gpt-oss-20b`) when the user presses Get AI suggestions, without a further consent prompt. See https://console.groq.com/docs/your-data for provider data controls.
 - Optional testnet contract targets Soroban (`soroban-sdk`) on Stellar Testnet with Circle's testnet USDC issuer.

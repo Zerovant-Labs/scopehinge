@@ -83,7 +83,7 @@ export function SaveStatus() {
   }
 
   return (
-    <div role="status" className="no-print mb-4 flex flex-wrap items-center gap-2 text-sm" style={muted}>
+    <div role="status" className="save-status no-print mb-4 flex flex-wrap items-center gap-2 text-sm" style={muted}>
       {failure ? (
         <>
           <span style={{ color: 'var(--color-danger)' }}>Unsaved changes. {failure.error}</span>

@@ -1,3 +1,4 @@
+import { reveal } from './reveal.ts'
 import { useState } from 'react'
 import { motion } from 'motion/react'
 import { previewAnswer } from '../core/answers.ts'
@@ -131,7 +132,7 @@ export function AnswerReview({ session, reply }: { session: Session; reply: Manu
       )}
 
       {preview && (
-        <div className="space-y-3 border-t pt-3" style={border} aria-live="polite">
+        <div ref={reveal} className="space-y-3 border-t pt-3" style={border} aria-live="polite">
           {preview.reasons.map((r) => (
             <p key={r} className="text-sm font-semibold">{r}</p>
           ))}

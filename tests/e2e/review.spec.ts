@@ -52,3 +52,12 @@ test('escrow page offers no funding control and navigation does not link to it',
   await expect(page.getByRole('heading', { name: 'Escrow is research only' })).toBeVisible()
   await expect(page.getByRole('button', { name: /fund|deposit|connect/i })).toHaveCount(0)
 })
+
+test('a later client message is checked against the scope', async ({ page }) => {
+  await review(page)
+  await page.getByRole('link', { name: 'Client asked for more?' }).click()
+  await page.getByLabel('New client message').fill('Please add a blog.')
+  await page.getByRole('button', { name: 'Check against scope' }).click()
+  await expect(page.getByText('Was excluded', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Copy reply' })).toBeVisible()
+})

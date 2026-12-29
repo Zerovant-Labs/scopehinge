@@ -113,7 +113,7 @@ export function SourcePanel({
   return (
     <section
       aria-label="Original request"
-      className="surface-panel-active source-sticky p-6"
+      className="surface-panel-active p-5"
     >
       <div className="flex items-center justify-between gap-3 mb-4">
         <h2

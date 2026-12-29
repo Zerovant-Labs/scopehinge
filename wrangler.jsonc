@@ -10,8 +10,9 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
+  "secrets": { "required": ["GROQ_API_KEY"] },
   "vars": {
-    "AI_ENABLED": "false",
+    "AI_ENABLED": "true",
     "GROQ_MODEL": "openai/gpt-oss-20b"
   },
   "ratelimits": [
@@ -33,7 +34,11 @@
     }
   ],
   "durable_objects": {
-    "bindings": [{ "name": "ROOMS", "class_name": "QuestionRoom" }]
+    "bindings": [
+      { "name": "ROOMS", "class_name": "QuestionRoom" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["QuestionRoom"] }]
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["QuestionRoom"] }
+  ]
 }

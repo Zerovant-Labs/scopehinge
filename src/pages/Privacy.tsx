@@ -69,10 +69,10 @@ export function Privacy() {
 
         <div>
           <h2 className="text-lg font-semibold mb-1" style={{ fontFamily: 'var(--font-sans)' }}>
-            Optional AI check (off by default)
+            AI suggestions (Groq)
           </h2>
           <p style={{ color: 'var(--color-secondary)' }}>
-            If an operator enables the Groq Worker, you see the exact message and must consent before every request. Read Groq’s data controls at console.groq.com/docs/your-data. Do not assume zero retention.
+            Nothing is sent until you press Get AI suggestions. That press sends your request text and a short review summary to Groq through this site’s server, with no further prompt. Private notes and agreements are not sent. Read Groq’s data controls at console.groq.com/docs/your-data. Do not assume zero retention.
           </p>
         </div>
 

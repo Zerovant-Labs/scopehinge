@@ -1,12 +1,43 @@
-import { Component, useRef, useState } from 'react'
+import { Component, useEffect, useRef, useState } from 'react'
 import type { ErrorInfo, ReactNode } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router'
-import { ChevronDown, Plus } from 'lucide-react'
+import { ChevronDown, FileCheck2, ListChecks, MessageCircleQuestion, PackageCheck, Plus, ScanSearch } from 'lucide-react'
+import { motion } from 'motion/react'
 import { HingeMark } from '../illustrations/HingeMark.tsx'
 import { exportPrivateReview } from '../io/portable.ts'
 import { useSession } from '../state/commands.ts'
+import { selectOpenDecisions } from '../state/selectors.ts'
 import { ConfirmationDialog } from './ConfirmationDialog.tsx'
 import { Toast } from './Toast.tsx'
+
+const STAGES = [
+  { to: '/review', label: 'Review', icon: ScanSearch },
+  { to: '/questions', label: 'Questions', icon: MessageCircleQuestion },
+  { to: '/brief', label: 'Brief', icon: ListChecks },
+  { to: '/agreement', label: 'Agreement', icon: FileCheck2 },
+  { to: '/delivery', label: 'Delivery', icon: PackageCheck },
+]
+
+const PAGES = [
+  { to: '/create', label: 'Describe a project' },
+  { to: '/demo', label: 'Examples' },
+  { to: '/privacy', label: 'Privacy' },
+]
+
+const MENU_ITEM =
+  'flex w-full min-h-[44px] items-center rounded-xl px-3 text-left text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-selected)] cursor-pointer'
+
+function Badge({ count }: { count: number }) {
+  if (!count) return null
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-[var(--color-brand)] px-1 text-[11px] leading-[18px] text-white"
+    >
+      {count}
+    </span>
+  )
+}
 
 export class RouteErrorBoundary extends Component<
   { children: ReactNode },
@@ -46,6 +77,16 @@ export function Shell({ children }: { children: ReactNode }) {
   const [confirmNewOpen, setConfirmNewOpen] = useState(false)
   const detailsRef = useRef<HTMLDetailsElement | null>(null)
   const hasSession = state.session !== null
+  const openCount = state.session ? selectOpenDecisions(state.session).length : 0
+
+  useEffect(() => {
+    function closeOutside(e: PointerEvent) {
+      const menu = detailsRef.current
+      if (menu?.open && !menu.contains(e.target as Node)) menu.open = false
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    return () => document.removeEventListener('pointerdown', closeOutside)
+  }, [])
 
   function handleNewRequest() {
     if (hasUnsavedWork || hasSession) {
@@ -66,7 +107,7 @@ export function Shell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-dvh flex flex-col">
+    <div className={`min-h-dvh flex flex-col ${hasSession ? 'pb-[60px] md:pb-0' : ''}`}>
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 btn-primary"
@@ -75,156 +116,136 @@ export function Shell({ children }: { children: ReactNode }) {
       </a>
 
       <header
-        className="sticky top-0 z-40 border-b bg-white no-print"
+        className="sticky top-0 z-40 border-b bg-white/85 backdrop-blur-md no-print"
         style={{ borderColor: 'var(--color-border)' }}
       >
-        <div className="mx-auto flex h-[58px] md:h-[72px] max-w-[1280px] items-center justify-between gap-3 px-4 md:px-6 lg:px-10">
-          <Link
-            to="/"
-            className="hinge-mark-link shrink-0 rounded-lg py-1"
-            aria-label="ScopeHinge home"
-          >
+        <div className="mx-auto flex h-[58px] md:h-[72px] max-w-[1600px] items-center justify-between gap-3 px-4 md:px-6 lg:px-10">
+          <Link to="/" className="hinge-mark-link shrink-0 rounded-lg py-1" aria-label="ScopeHinge home">
             <HingeMark size={32} />
           </Link>
 
-          {hasSession ? (
-            <nav
-              aria-label="Review sections"
-              className="hidden md:flex items-center gap-6 lg:gap-8 h-full"
-            >
-              {[
-                { to: '/review', label: 'Review' },
-                { to: '/brief', label: 'Brief & checklist' },
-                { to: '/questions', label: 'Client questions' },
-              ].map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  className={({ isActive }) =>
-                    `inline-flex h-full items-center border-b-[3px] px-1 text-[14px] font-semibold transition-colors ${
-                      isActive ? 'border-[var(--color-brand)] text-[var(--color-ink)]' : 'border-transparent text-[var(--color-secondary)] hover:text-[var(--color-ink)]'
-                    }`
-                  }
-                >
-                  {item.label}
-                </NavLink>
-              ))}
-            </nav>
-          ) : (
-            <nav aria-label="Primary" className="hidden md:flex items-center gap-6">
-              <Link to="/demo" className="text-[14px] font-medium text-[var(--color-secondary)] hover:text-[var(--color-ink)]">
-                Try an example
-              </Link>
-              <Link to="/create" className="text-[14px] font-medium text-[var(--color-secondary)] hover:text-[var(--color-ink)]">
-                Describe a project
-              </Link>
-              <Link to="/privacy" className="text-[14px] font-medium text-[var(--color-secondary)] hover:text-[var(--color-ink)]">
-                Privacy
-              </Link>
-            </nav>
-          )}
-
-          <div className="flex items-center gap-2">
-            {hasSession ? (
-              <>
-                <button
-                  type="button"
-                  onClick={handleNewRequest}
-                  aria-label="New request"
-                  className="btn-secondary min-h-[44px] px-3 md:px-4 text-sm"
-                >
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                  <span className="hidden sm:inline">New request</span>
-                </button>
-                <details
-                  ref={detailsRef}
-                  className="relative"
-                  onKeyDown={(e) => {
-                    if (e.key !== 'Escape' || !detailsRef.current?.open) return
-                    closeMore()
-                    detailsRef.current.querySelector('summary')?.focus()
-                  }}
-                >
-                  <summary className="btn-secondary min-h-[44px] px-3 list-none cursor-pointer">
-                    <span>More</span>
-                    <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                  </summary>
-                  <div
-                    className="surface-panel-active absolute right-0 mt-2 w-52 p-1.5 z-50"
-                  >
-                    {[
-                      { to: '/agreement', label: 'Agreement' },
-                      { to: '/delivery', label: 'Delivery' },
-                      { to: '/demo', label: 'Examples' },
-                      { to: '/privacy', label: 'Privacy' },
-                    ].map((link) => (
-                      <Link
-                        key={link.to}
-                        to={link.to}
-                        onClick={closeMore}
-                        className="flex min-h-[44px] items-center rounded-xl px-3 text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-selected)]"
-                      >
-                        {link.label}
-                      </Link>
-                    ))}
-                    {state.session && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          exportReview()
-                          closeMore()
-                        }}
-                        className="flex w-full min-h-[44px] items-center rounded-xl px-3 text-left text-sm font-medium text-[var(--color-ink)] hover:bg-[var(--color-selected)] cursor-pointer"
-                      >
-                        Export private review
-                      </button>
-                    )}
-                  </div>
-                </details>
-              </>
-            ) : (
-              <Link to="/create" className="btn-secondary min-h-[44px] px-3 text-sm md:hidden">
-                Compose
-              </Link>
-            )}
-          </div>
-        </div>
-
-        {hasSession && (
           <nav
-            aria-label="Mobile review sections"
-            className="flex md:hidden border-t justify-around bg-white"
+            aria-label={hasSession ? 'Review sections' : 'Primary'}
+            className="hidden md:flex items-center gap-1 rounded-full border bg-white p-1"
             style={{ borderColor: 'var(--color-border)' }}
           >
-            {[
-              { to: '/review', label: 'Review' },
-              { to: '/brief', label: 'Brief' },
-              { to: '/questions', label: 'Questions' },
-            ].map((item) => (
+            {(hasSession ? STAGES : PAGES).map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
                 className={({ isActive }) =>
-                  `flex-1 text-center py-3 text-[13px] font-semibold border-b-2 ${
-                    isActive ? 'border-[var(--color-brand)] text-[var(--color-brand)]' : 'border-transparent text-[var(--color-secondary)]'
+                  `relative inline-flex min-h-[40px] items-center rounded-full px-2 lg:px-4 text-[13px] lg:text-[14px] font-semibold transition-colors ${
+                    isActive ? 'text-white' : 'text-[var(--color-secondary)] hover:bg-[var(--color-selected)] hover:text-[var(--color-ink)]'
                   }`
                 }
               >
-                {item.label}
+                {({ isActive }) => (
+                  <>
+                    {isActive && (
+                      <motion.span
+                        layoutId="nav-pill"
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-full bg-[var(--color-brand)]"
+                        transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                      />
+                    )}
+                    <span className="relative inline-flex items-center gap-1.5">
+                      {item.label}
+                      {item.to === '/questions' && !isActive && <Badge count={openCount} />}
+                    </span>
+                  </>
+                )}
               </NavLink>
             ))}
           </nav>
-        )}
+
+          <div className="flex items-center gap-2">
+            {hasSession && (
+              <button
+                type="button"
+                onClick={handleNewRequest}
+                aria-label="New request"
+                className="btn-secondary min-h-[44px] px-3 text-sm"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden xl:inline">New request</span>
+              </button>
+            )}
+            <details
+              ref={detailsRef}
+              className={`relative ${hasSession ? '' : 'md:hidden'}`}
+              onKeyDown={(e) => {
+                if (e.key !== 'Escape' || !detailsRef.current?.open) return
+                closeMore()
+                detailsRef.current.querySelector('summary')?.focus()
+              }}
+            >
+              <summary className="btn-secondary min-h-[44px] px-3 list-none cursor-pointer">
+                <span>{hasSession ? 'More' : 'Menu'}</span>
+                <ChevronDown className="h-4 w-4" aria-hidden="true" />
+              </summary>
+              <div className="surface-panel-active absolute right-0 mt-2 w-56 p-1.5 z-50">
+                {(hasSession ? [{ to: '/changes', label: 'Scope change check' }, ...PAGES.slice(1)] : PAGES).map((link) => (
+                  <Link key={link.to} to={link.to} onClick={closeMore} className={MENU_ITEM}>
+                    {link.label}
+                  </Link>
+                ))}
+                {hasSession && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      exportReview()
+                      closeMore()
+                    }}
+                    className={MENU_ITEM}
+                  >
+                    Export private review
+                  </button>
+                )}
+              </div>
+            </details>
+          </div>
+        </div>
       </header>
+
+      {hasSession && (
+        <nav
+          aria-label="Mobile review sections"
+          className="fixed inset-x-0 bottom-0 z-40 flex border-t bg-white pb-[env(safe-area-inset-bottom)] md:hidden no-print"
+          style={{ borderColor: 'var(--color-border)' }}
+        >
+          {STAGES.map(({ to, label, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              className={({ isActive }) =>
+                `flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${
+                  isActive ? 'bg-[var(--color-selected)] text-[var(--color-brand)]' : 'text-[var(--color-secondary)]'
+                }`
+              }
+            >
+              <span className="relative">
+                <Icon className="h-5 w-5" aria-hidden="true" />
+                {to === '/questions' && (
+                  <span className="absolute -right-3 -top-1">
+                    <Badge count={openCount} />
+                  </span>
+                )}
+              </span>
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+      )}
 
       <main
         id="main-content"
-        className="flex-1 mx-auto w-full max-w-[1280px] px-4 py-6 md:px-6 md:py-8 lg:px-10"
+        className="flex-1 mx-auto w-full max-w-[1600px] px-4 py-4 md:px-6 md:py-5 lg:px-10"
       >
         <RouteErrorBoundary>{children}</RouteErrorBoundary>
       </main>
 
-      <footer className="mx-auto w-full max-w-[1280px] px-4 pb-8 pt-4 text-xs md:px-6 lg:px-10 no-print" style={{ color: 'var(--color-secondary)' }}>
+      <footer className="mx-auto w-full max-w-[1600px] px-4 pb-4 pt-2 text-xs md:px-6 lg:px-10 no-print" style={{ color: 'var(--color-secondary)' }}>
         <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4" style={{ borderColor: 'var(--color-border)' }}>
           <span>ScopeHinge · Review runs in this browser. Nothing is saved unless you choose to.</span>
           <div className="flex items-center gap-4">

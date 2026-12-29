@@ -1,3 +1,4 @@
+import type { AiInsight, ReviewRequestInput } from '../../shared/schemas.ts'
 import { CLIENT_AI_TIMEOUT_MS } from '../../shared/constants.ts'
 import { capabilitiesResponseSchema, reviewApiResponseSchema } from '../../shared/schemas.ts'
 import type { AiCandidate, CapabilitiesResponse } from '../../shared/schemas.ts'
@@ -23,11 +24,11 @@ export async function fetchCapabilities(signal?: AbortSignal): Promise<Capabilit
 }
 
 export type AiRequestResult =
-  | { ok: true; requestId: string; revision: number; candidates: AiCandidate[] }
+  | { ok: true; requestId: string; revision: number; candidates: AiCandidate[]; insights: AiInsight[] }
   | { ok: false; error: string; retryable: boolean }
 
 export async function requestAdditionalDetails(
-  input: { requestId: string; revision: number; text: string },
+  input: ReviewRequestInput,
   externalSignal?: AbortSignal,
 ): Promise<AiRequestResult> {
   const controller = new AbortController()
@@ -64,6 +65,7 @@ export async function requestAdditionalDetails(
       requestId: parsed.data.requestId,
       revision: parsed.data.revision,
       candidates: parsed.data.candidates,
+      insights: parsed.data.insights,
     }
   } catch {
     if (controller.signal.aborted) {

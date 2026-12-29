@@ -36,28 +36,12 @@ export function Inspector({
     setDraftText(baseText)
     setDraftOwner(point?.owner ?? 'unknown')
   }
-  const mobileDialogRef = useRef<HTMLDialogElement | null>(null)
-  const [isMobile, setIsMobile] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 768 : false,
-  )
+  const dialogRef = useRef<HTMLDialogElement | null>(null)
 
   useEffect(() => {
-    const mq = window.matchMedia('(max-width: 767px)')
-    const sync = () => setIsMobile(mq.matches)
-    sync()
-    mq.addEventListener('change', sync)
-    return () => mq.removeEventListener('change', sync)
-  }, [])
-
-  useEffect(() => {
-    const dialog = mobileDialogRef.current
-    if (!dialog) return
-    if (isMobile && isEditing && point && !dialog.open) {
-      dialog.showModal()
-    } else if ((!isMobile || !isEditing || !point) && dialog.open) {
-      dialog.close()
-    }
-  }, [isMobile, isEditing, point])
+    const dialog = dialogRef.current
+    if (dialog && isEditing && !dialog.open) dialog.showModal()
+  }, [isEditing, point])
 
   if (!point) return null
 
@@ -214,17 +198,17 @@ export function Inspector({
     </div>
   )
 
-  if (isMobile && isEditing) {
+  if (isEditing) {
     return (
       <dialog
-        ref={mobileDialogRef}
+        ref={dialogRef}
         aria-modal="true"
         aria-label="Evidence inspector"
         onCancel={(e) => {
           e.preventDefault()
           onCloseEdit()
         }}
-        className="mt-auto mb-0 mx-0 w-full max-w-none rounded-t-[20px] rounded-b-none border-t p-5 pb-8 text-white shadow-2xl backdrop:bg-[#19152D]/40"
+        className="mt-auto mb-0 mx-0 w-full max-w-none max-h-[90dvh] overflow-y-auto rounded-t-[20px] rounded-b-none border-t p-5 pb-8 text-white shadow-2xl backdrop:bg-[#19152D]/40 md:m-auto md:w-[min(92vw,560px)] md:rounded-[18px]"
         style={{ backgroundColor: 'var(--color-inspector)', borderColor: 'rgba(255,255,255,0.12)' }}
       >
         {content}

@@ -4,6 +4,7 @@
 |---|---|
 | Participant | Ayush Verma · Zerovant-Labs · Solo |
 | Source | [Zerovant-Labs/scopehinge](https://github.com/Zerovant-Labs/scopehinge), private, branch `feat/judge-ready` |
+| Live website | _TODO: add live URL_ |
 | Local app | `npm run dev` |
 | Submission deck | [Round 2 draft](ScopeHinge-Round2-Draft.pdf). Historical: it shows the earlier build |
 | Public app, source and PDF | Not verified. Deployment is manual and left to the owner |
@@ -13,7 +14,7 @@
 1. Check out `feat/judge-ready` with a clean tree.
 2. Run `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, `npm run test:e2e`.
 3. Run `npx wrangler deploy --dry-run`. Expect `ROOMS`, `ROOM_LIMITER`, `AI_LIMITER` and `ASSETS`.
-4. Confirm `AI_ENABLED` is `false`.
+4. Set the Groq key as a Worker secret with `npx wrangler secret put GROQ_API_KEY`. `AI_ENABLED` is already `true` in `wrangler.jsonc`. Never commit the key. Anyone who can open the site can use it, limited to one successful AI request per IP every 15 minutes (off on localhost), so set a spend limit in Groq.
 5. Deploy assets and Worker together with `npm run deploy`. The first deploy applies the Durable Object migration.
 6. In a private window on two devices: paste a request, create a client link, answer it, apply the answer, send a proposal.
 7. Close a link and confirm the client page stops working.

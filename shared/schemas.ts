@@ -9,6 +9,13 @@ export const reviewRequestSchema = z
       .string()
       .max(MAX_SOURCE_CHARS)
       .refine((v) => v.trim().length > 0, { message: 'Request text cannot be blank.' }),
+    context: z
+      .strictObject({
+        confirmed: z.array(z.string().max(200)).max(30),
+        excluded: z.array(z.string().max(200)).max(30),
+        openQuestions: z.array(z.string().max(400)).max(10),
+      })
+      .optional(),
   })
   .strict()
 
@@ -24,9 +31,17 @@ export const aiCandidateSchema = z
   })
   .strict()
 
+export const aiInsightSchema = z.strictObject({
+  question: z.string().min(1).max(400),
+  whyItMatters: z.string().max(600),
+  suggestedResolution: z.string().max(600),
+  proposalWording: z.string().max(600),
+})
+
 export const aiResponsePayloadSchema = z
   .object({
     candidates: z.array(aiCandidateSchema).max(MAX_AI_CANDIDATES),
+    insights: z.array(aiInsightSchema).max(8).default([]),
   })
   .strict()
 
@@ -35,12 +50,14 @@ export const reviewApiResponseSchema = z
     requestId: z.string().min(1).max(120),
     revision: z.number().int().min(1),
     candidates: z.array(aiCandidateSchema).max(MAX_AI_CANDIDATES),
+    insights: z.array(aiInsightSchema).max(8).default([]),
   })
   .strict()
 
 export const capabilitiesResponseSchema = z
   .object({
     aiEnabled: z.boolean(),
+    retryAfter: z.number().int().min(0).optional(),
     model: z.string().min(1).max(120),
   })
   .strict()
@@ -312,6 +329,7 @@ export const projectEnvelopeSchema = z
   .strict()
 
 export type ProjectEnvelope = z.infer<typeof projectEnvelopeSchema>
+export type AiInsight = z.infer<typeof aiInsightSchema>
 export type ReviewRequestInput = z.infer<typeof reviewRequestSchema>
 export type AiCandidate = z.infer<typeof aiCandidateSchema>
 export type ReviewApiResponse = z.infer<typeof reviewApiResponseSchema>

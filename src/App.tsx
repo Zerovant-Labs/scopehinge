@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useReducer, type ReactNode } from 'react'
 import { BrowserRouter, Link, Outlet, Route, Routes } from 'react-router'
 import { MotionConfig } from 'motion/react'
 import { Brief } from './pages/Brief.tsx'
+import { Changes } from './pages/Changes.tsx'
 import { Clarify } from './pages/Clarify.tsx'
 import { Create } from './pages/Create.tsx'
 import { Demo } from './pages/Demo.tsx'
@@ -92,6 +93,7 @@ export function App() {
                   </Suspense>
                 }
               />
+              <Route path="/changes" element={<Changes />} />
               <Route path="/demo" element={<Demo />} />
               <Route path="/privacy" element={<Privacy />} />
               <Route path="*" element={<NotFound />} />
