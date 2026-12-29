@@ -4,6 +4,8 @@ import { MAX_REASON_CHARS } from '../../shared/room.ts'
 import type { ProposalView } from '../../shared/room.ts'
 import { parseGuestFragment, readProposalRoom, respondToProposal } from '../io/rooms.ts'
 import type { RoomAccess } from '../io/rooms.ts'
+import { burst } from '../fx/burst.ts'
+import { ReplyScene } from '../illustrations/ReplyScene.tsx'
 
 const muted = { color: 'var(--color-secondary)' }
 
@@ -42,14 +44,17 @@ function ProposalForm({ access }: { access: RoomAccess | null }) {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
+    const button = (e.nativeEvent as SubmitEvent).submitter
     if (!room || busy) return
     if (!decision) return setError('Choose one response.')
     if (decision === 'changes' && !reason.trim()) return setError('Say what needs to change.')
     setBusy(true)
     setError('')
     const result = await respondToProposal(room, decision === 'agree' ? { decision } : { decision, reason: reason.trim() })
-    if (result.ok) setReceipt('Your response was received.')
-    else if (result.code === 'already_submitted') setReceipt('A response has been received.')
+    if (result.ok) {
+      if (button) burst(button)
+      setReceipt('Your response was received.')
+    } else if (result.code === 'already_submitted') setReceipt('A response has been received.')
     else {
       const status = await readProposalRoom(room)
       if (status.ok && status.value.submitted) setReceipt('A response has been received.')
@@ -127,7 +132,10 @@ function ProposalForm({ access }: { access: RoomAccess | null }) {
       </section>
 
       {done ? (
-        <p className="surface-panel p-5 font-semibold" role="status">{done}</p>
+        <div className="surface-panel p-5 space-y-2 text-center">
+          <ReplyScene state={receipt === 'Your response was received.' ? 'sent' : 'received'} className="w-full max-w-[240px] h-auto mx-auto" />
+          <p className="font-semibold" role="status">{done}</p>
+        </div>
       ) : (
         <form onSubmit={(e) => void submit(e)} className="surface-panel p-5 space-y-3">
           <fieldset className="space-y-1">

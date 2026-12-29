@@ -26,6 +26,7 @@ test('home renders cleanly, analyzes salon example, supports review edits, brief
   await expect(page.getByRole('heading', { name: 'Salon website' })).toBeVisible()
   await expect(page.getByText('Ask the client')).toBeVisible()
 
+  await page.waitForTimeout(900)
   const a11y = await new AxeBuilder({ page }).analyze()
   expect(a11y.violations.filter((v) => v.impact === 'critical' || v.impact === 'serious')).toEqual([])
 

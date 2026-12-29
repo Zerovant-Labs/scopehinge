@@ -1,8 +1,10 @@
 import { Link } from 'react-router'
+import { useScrollReveal } from '../fx/hooks.ts'
 
 export function Privacy() {
+  const revealRef = useScrollReveal()
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div ref={revealRef} className="mx-auto max-w-3xl space-y-6">
       <div>
         <h1 className="page-title mb-2" tabIndex={-1}>Privacy & limits</h1>
         <p className="text-[16px]" style={{ color: 'var(--color-secondary)' }}>

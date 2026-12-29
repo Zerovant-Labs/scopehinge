@@ -3,31 +3,25 @@
 | Item | Status |
 |---|---|
 | Participant | Ayush Verma · Zerovant-Labs · Solo |
-| Source | [Zerovant-Labs/scopehinge](https://github.com/Zerovant-Labs/scopehinge), private |
-| Local app | `npm run build` followed by `npm run preview` |
-| Submission deck | [Six-page Round 2 draft](ScopeHinge-Round2-Draft.pdf), built from actual Chromium screenshots |
-| Public app, source and PDF | Pending publication authorisation and signed-out verification |
-| Application revision | `a8c982a` |
-| Deployment revision | No public deployment |
+| Source | [Zerovant-Labs/scopehinge](https://github.com/Zerovant-Labs/scopehinge), private, branch `feat/judge-ready` |
+| Local app | `npm run dev` |
+| Submission deck | [Round 2 draft](ScopeHinge-Round2-Draft.pdf). Historical: it shows the earlier build |
+| Public app, source and PDF | Not verified. Deployment is manual and left to the owner |
 
-## Working baseline
+## Manual release checklist
 
-Paste or compose a request, review exact source passages, edit proposals, and copy the brief, builder checklist and client questions. Booking and video examples help explain open choices. Reviewers can enter and compare a client reply manually.
-
-The wallet-free handoff includes versioned agreement snapshots, private review exports, shared agreement exports and a local delivery log. Import previews the selected file before replacing the current tab. A shared agreement retains its version and excerpts and resets acknowledgement to proposed. Imported delivery URLs must use HTTPS and contain no credentials.
-
-## Optional integrations
-
-| Capability | Release evidence | Limit |
-|---|---|---|
-| Groq enrichment | Worker mocks, local capability and routing smoke check | Off by default. Live credentials, provider access and a consented live smoke test remain unverified. |
-| Stellar Testnet | Pure guards, native Soroban tests, compiled WASM and a read-only route | Wallet adapter, live contract deployment, signed success and recovery are deferred. Funding is disabled. |
-| Browser support | Desktop and mobile-emulated Chromium | Firefox, WebKit and physical devices await testing. |
-
-See [testing](testing.md) for exact commands, the self-run evaluation and remaining manual checks.
+1. Check out `feat/judge-ready` with a clean tree.
+2. Run `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, `npm run test:e2e`.
+3. Run `npx wrangler deploy --dry-run`. Expect `ROOMS`, `ROOM_LIMITER`, `AI_LIMITER` and `ASSETS`.
+4. Confirm `AI_ENABLED` is `false`.
+5. Deploy assets and Worker together with `npm run deploy`. The first deploy applies the Durable Object migration.
+6. In a private window on two devices: paste a request, create a client link, answer it, apply the answer, send a proposal.
+7. Close a link and confirm the client page stops working.
+8. Check source and PDF access while signed out.
+9. Rollback: `npx wrangler rollback`. Keep the `QuestionRoom` class and migration history.
 
 ## Round 3 commitments
 
-1. Two-person clarification with independent answers and partial-answer reconciliation.
-2. Requirement-level acceptance checks, evidence comparison, defect versus scope-change proposals and reviewer failover.
-3. Independent milestone approvals and recovery. Testnet partial release and dispute resolution remain experimental beyond the proven manual baseline.
+1. Multiple named stakeholders, independent answers, conflict reconciliation and reviewer reassignment.
+2. Requirement-level acceptance evidence, defect versus scope-change review and approved change history across revisions.
+3. Independent milestone approvals, partial release and recovery on Stellar Testnet, only after end-to-end wallet, contract, dispute and timeout tests.

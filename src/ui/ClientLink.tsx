@@ -7,6 +7,7 @@ import { createQuestionRoom, guestLink, readQuestionRoom, revokeRoom } from '../
 import type { Session } from '../core/types.ts'
 import { useSession } from '../state/commands.ts'
 import { CopyButton } from './CopyButton.tsx'
+import { EmptyArt } from '../illustrations/EmptyArt.tsx'
 
 const muted = { color: 'var(--color-secondary)' }
 const border = { borderColor: 'var(--color-border)' }
@@ -120,6 +121,10 @@ export function ClientLink({ session, questions }: ClientLinkProps) {
     setLinks(roomLinks(session.id))
   }
 
+  const hasOpenLink = links.some(
+    (link) => !received(link) && !isExpired(link) && link.questions?.map((q) => q.wording).join('\n') === wording.join('\n'),
+  )
+
   return (
     <section className="surface-panel p-6 space-y-4" aria-labelledby="client-link-title">
       <h2 id="client-link-title" className="text-lg font-semibold" style={{ fontFamily: 'var(--font-sans)' }}>
@@ -142,19 +147,25 @@ export function ClientLink({ session, questions }: ClientLinkProps) {
       {wording.length > 0 && !valid && (
         <p className="text-sm" role="alert">Send 1 to 10 different, non-empty questions of up to 400 characters each.</p>
       )}
-      {canStore ? (
-        <label className="flex items-start gap-2 text-sm min-h-[44px]">
-          <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-          Save this project and its link key on this device
-        </label>
+      {hasOpenLink ? (
+        <p className="text-sm" role="status">A link for these exact questions is open below. Edit a question to create another.</p>
       ) : (
-        <p className="text-sm" role="alert">
-          This browser blocks storage, so a client link cannot be managed. Copy the message and record the reply manually.
-        </p>
+        <>
+        {canStore ? (
+          <label className="flex items-start gap-2 text-sm min-h-[44px]">
+            <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+            Save this project and its link key on this device
+          </label>
+        ) : (
+          <p className="text-sm" role="alert">
+            This browser blocks storage, so a client link cannot be managed. Copy the message and record the reply manually.
+          </p>
+        )}
+        <button type="button" className="btn-primary" disabled={!canStore || !consent || !valid || busy} onClick={() => void create()}>
+          {busy ? 'Creating…' : 'Create client link'}
+        </button>
+        </>
       )}
-      <button type="button" className="btn-primary" disabled={!canStore || !consent || !valid || busy} onClick={() => void create()}>
-        {busy ? 'Creating…' : 'Create client link'}
-      </button>
       {error && <p className="text-sm font-semibold" role="alert" style={{ color: 'var(--color-danger)' }}>{error}</p>}
 
       {links.map((link, i) => {
@@ -171,6 +182,7 @@ export function ClientLink({ session, questions }: ClientLinkProps) {
               {done ? 'Reply received.' : expired ? 'Expired.' : (notes[link.room] ?? 'Waiting for a reply.')} Expires{' '}
               {new Date(link.expiresAt).toLocaleString()}.
             </p>
+            {!done && !expired && <EmptyArt kind="replies" className="w-full max-w-[140px] h-auto" />}
             <div className="flex flex-wrap gap-2">
               <CopyButton text={url} label="Copy link" />
               {!done && !expired && (

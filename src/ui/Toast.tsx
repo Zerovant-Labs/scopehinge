@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { X } from 'lucide-react'
 
 interface ToastProps {
@@ -7,11 +7,15 @@ interface ToastProps {
 }
 
 export function Toast({ toast, onDismiss }: ToastProps) {
+  const dismiss = useRef(onDismiss)
+  useEffect(() => {
+    dismiss.current = onDismiss
+  })
   useEffect(() => {
     if (!toast) return
-    const timer = window.setTimeout(onDismiss, 4200)
+    const timer = window.setTimeout(() => dismiss.current(), 4200)
     return () => window.clearTimeout(timer)
-  }, [toast, onDismiss])
+  }, [toast])
 
   return (
     <div

@@ -23,7 +23,7 @@ export function createDefaultDeps(): EngineDeps {
 
 export function deriveTitle(points: Point[], raw: string): string {
   const web = points.find((p) => p.subject === 'website' && p.polarity === 'positive')
-  if (web) return web.label
+  if (web) return web.label.length <= 48 ? web.label : 'Website project'
   const proof = points.find((p) => p.subject === 'proofread')
   if (proof) return 'Report proofreading'
   const clip = points.find((p) => p.subject === 'clips' && p.polarity === 'positive')
@@ -32,9 +32,9 @@ export function deriveTitle(points: Point[], raw: string): string {
   if (logo) return 'Logo handover'
   const booking = points.find((p) => p.subject === 'booking' && p.polarity === 'positive')
   if (booking) return 'Booking request'
-  const firstLine = raw.split(/\r?\n/)[0]?.trim() ?? ''
+  const firstLine = (raw.split(/\r?\n/)[0] ?? '').replace(/^\s*(?:hi|hello|hey|dear)\b[^,!.\n]{0,30}[,!.]\s*/i, '').trim()
   if (firstLine.length > 0 && firstLine.length <= 48) return firstLine
-  if (firstLine.length > 48) return `${firstLine.slice(0, 45).trim()}…`
+  if (firstLine.length > 48) return `${firstLine.slice(0, 46).replace(/\s+\S*$/, '')}…`
   return 'Project review'
 }
 

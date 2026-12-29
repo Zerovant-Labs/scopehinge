@@ -6,6 +6,7 @@ import { selectProjection } from '../state/selectors.ts'
 import { AnswerReview } from '../ui/AnswerReview.tsx'
 import { ClientLink } from '../ui/ClientLink.tsx'
 import { CopyButton } from '../ui/CopyButton.tsx'
+import { EmptyArt } from '../illustrations/EmptyArt.tsx'
 
 export function Questions() {
   const { state, dispatch } = useSession()
@@ -16,6 +17,7 @@ export function Questions() {
   if (!session || !projection) {
     return (
       <div className="mx-auto max-w-xl py-16 text-center surface-panel p-8">
+        <EmptyArt kind="review" />
         <h1 className="page-title mb-3">No questions yet</h1>
         <p className="text-sm mb-6" style={{ color: 'var(--color-secondary)' }}>
           Review a client request to generate prioritised questions you can edit and copy.

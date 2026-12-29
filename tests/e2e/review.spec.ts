@@ -31,6 +31,7 @@ test('review has no overflow or serious axe violations at narrow and wide widths
     await page.setViewportSize({ width, height: 800 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1)
   }
+  await page.waitForTimeout(900)
   const a11y = await new AxeBuilder({ page }).analyze()
   expect(a11y.violations.filter((v) => v.impact === 'critical' || v.impact === 'serious')).toEqual([])
 })

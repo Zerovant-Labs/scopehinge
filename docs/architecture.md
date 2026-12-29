@@ -11,11 +11,19 @@
   - `questions.ts`: Priority ordering and client-ready message serialization.
   - `project.ts`: Single derived projection (`briefText`, `checklistText`, `selectedMessage`, tasks, inputs, exclusions, later work, proposals, warnings).
   - `verify.ts`: Evidence offset verification and edit proposal drift detection.
+  - `coverage.ts`: Maps each sentence to linked, unresolved or background.
+  - `answers.ts`, `evidence.ts`: One pure function previews and applies a client answer.
 - `src/state/`: Single `useReducer` session store with bounded undo history (30 snapshots).
-- `src/io/`: Browser side effects only (`copy.ts`, `print.ts`, `portable.ts`, `ai.ts`).
-- `src/illustrations/`: Original inline SVG components (`HingeMark`, `RequestJourney`, `BookingScene`, `ClipMatrix`, `DecisionFork`, `ReceiptPath`) using `useId()`, Motion easing `[0.22, 1, 0.36, 1]` and `prefers-reduced-motion`.
+- `src/io/`: Browser side effects only (`copy.ts`, `print.ts`, `portable.ts`, `ai.ts`, `projects.ts` (saved projects), `links.ts` (owner link keys, kept outside project state), `rooms.ts` (Worker client)).
+- `src/illustrations/`: Original inline SVG components (`HingeMark`, `HeroScene`, `ReplyScene`, `EmptyArt`, `BookingScene`, `ClipMatrix`, `DecisionFork`, `ReceiptPath`, `QuantityShift`) using `useId()`, Motion easing `[0.22, 1, 0.36, 1]` and `prefers-reduced-motion`.
+- `src/fx/`: Canvas particle field, GSAP helpers, page transition and success burst. All are no-ops under reduced motion.
 - `src/features/settlement/`: Pure decimal USDC parsing and resolver-split guards with zero wallet import at startup.
-- `worker/index.ts`: Optional same-origin Cloudflare Worker (`/api/capabilities`, `/api/review`) returning `no-store` JSON and strict 404 on unknown API routes.
+- `worker/index.ts`: Optional same-origin Cloudflare Worker (`/api/capabilities`, `/api/review`, `/api/room`, `/api/proposal`) returning `no-store` JSON and strict 404 on unknown API routes.
+- `worker/rooms.ts`, `shared/room.ts`: SQLite-backed `QuestionRoom` Durable Object. Separate owner and guest tokens, one response, 72-hour expiry, revoke.
 - `contracts/escrow/`: Isolated Soroban Rust smart contract for single-stage testnet USDC escrow.
 
 A private review import stages a parsed file for confirmation before changing the tab. Shared exports include only a version’s terms and frozen supporting excerpts. Import restores the version without adding evidence from the recipient’s existing review. Acknowledgement remains a manual record. The wallet-free delivery path stores attempts against version IDs.
+
+## Migrations
+
+Saved projects use `envelopeVersion: 1`. Earlier private JSON exports (schema version 1) still import. `wrangler.jsonc` declares the initial Durable Object migration for `QuestionRoom`.

@@ -92,9 +92,13 @@ export function FactRow({ point, latestEdit, selected, onSelect, onEdit }: FactR
           {displayLabel}
         </p>
         <p className="mt-0.5 text-[13px] leading-snug" style={{ color: 'var(--color-secondary)' }}>
-          {quote ? `“${quote}”` : point.reason}
-          {point.owner !== 'unknown' && ` · Owner: ${point.owner}`}
-          {point.phase && ` · Phase: ${point.phase}`}
+          {[
+            quote ? (quote === displayLabel ? null : `“${quote}”`) : point.reason,
+            point.owner === 'client' ? 'Client’s to provide' : point.owner === 'builder' ? 'Your work' : null,
+            point.phase === 'later' ? 'Later phase' : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </p>
         {latestEdit?.disposition === 'proposal' && (
           <p className="mt-1 text-sm" style={{ color: 'var(--color-unclear-ink)' }}>

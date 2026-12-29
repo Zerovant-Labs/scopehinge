@@ -5,6 +5,7 @@ import type { DeliveryAttempt } from '../core/types.ts'
 import { validateSafeExternalUrl } from '../io/portable.ts'
 import { useSession } from '../state/commands.ts'
 import { selectVersionChecks } from '../state/selectors.ts'
+import { EmptyArt } from '../illustrations/EmptyArt.tsx'
 
 const EMPTY = { previewUrl: '', reviewSteps: '', notes: '' }
 
@@ -174,9 +175,12 @@ function DeliveryScreen() {
           )}
           {activeVersion.terms.deliveryCriteria && <p className="text-sm">{activeVersion.terms.deliveryCriteria}</p>}
           {attempts.length === 0 ? (
-            <p className="text-sm" style={{ color: 'var(--color-secondary)' }}>
-              No delivery attempts logged yet for this snapshot.
-            </p>
+            <div className="space-y-2 text-center">
+              <EmptyArt kind="delivery" />
+              <p className="text-sm" style={{ color: 'var(--color-secondary)' }}>
+                No delivery attempts logged yet for this snapshot.
+              </p>
+            </div>
           ) : (
             <div className="space-y-3">
               {attempts.map((a) => (

@@ -8,6 +8,7 @@ import { useSession } from '../state/commands.ts'
 import { selectCurrentSource } from '../state/selectors.ts'
 import { AnswerReview } from '../ui/AnswerReview.tsx'
 import { CopyButton } from '../ui/CopyButton.tsx'
+import { EmptyArt } from '../illustrations/EmptyArt.tsx'
 
 export function Clarify() {
   const { state, dispatch } = useSession()
@@ -23,6 +24,7 @@ export function Clarify() {
   if (!session || !source) {
     return (
       <div className="mx-auto max-w-xl py-16 text-center surface-panel p-8">
+        <EmptyArt kind="review" />
         <h1 className="page-title mb-3">Nothing to clarify yet</h1>
         <p className="text-sm mb-6" style={{ color: 'var(--color-secondary)' }}>
           Start a review first to preview clarification scenarios and compare manual client replies.
@@ -42,6 +44,7 @@ export function Clarify() {
   if (!decision) {
     return (
       <div className="mx-auto max-w-xl py-16 text-center surface-panel p-8">
+        <EmptyArt kind="review" />
         <h1 className="page-title mb-3">No open decisions</h1>
         <Link to="/review" className="btn-primary">Back to review</Link>
       </div>

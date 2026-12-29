@@ -6,6 +6,7 @@ import { createDefaultDeps } from '../core/verify.ts'
 import type { AnswerDestination, ManualReply, Session } from '../core/types.ts'
 import { QuantityShift } from '../illustrations/QuantityShift.tsx'
 import { useSession } from '../state/commands.ts'
+import { burst } from '../fx/burst.ts'
 
 const AREAS = [
   ['tasks', 'Deliverables'],
@@ -214,7 +215,8 @@ export function AnswerReview({ session, reply }: { session: Session; reply: Manu
             type="button"
             className="btn-primary"
             disabled={preview.status !== 'ready'}
-            onClick={() => {
+            onClick={(e) => {
+              burst(e.currentTarget)
               dispatch({ type: 'APPLY_ANSWER', request, token: preview.token })
               setReopened(false)
             }}

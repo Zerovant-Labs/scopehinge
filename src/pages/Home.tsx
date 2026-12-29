@@ -2,13 +2,14 @@ import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ArrowRight } from 'lucide-react'
 import { MAX_SOURCE_CHARS, SAMPLE_REQUESTS } from '../../shared/constants.ts'
-import { RequestJourney } from '../illustrations/RequestJourney.tsx'
 import { useSession } from '../state/commands.ts'
 import type { SourceOrigin } from '../core/types.ts'
 import { ConfirmationDialog } from '../ui/ConfirmationDialog.tsx'
 import { ImportButton } from '../ui/ImportButton.tsx'
 import { RecentProjects, ReplaceDialog } from '../ui/Projects.tsx'
 import { currentRaw } from '../io/projects.ts'
+import { ParticleField } from '../fx/ParticleField.tsx'
+import { HeroScene } from '../illustrations/HeroScene.tsx'
 
 export function Home() {
   const { state, dispatch } = useSession()
@@ -73,7 +74,8 @@ export function Home() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,820px)_1fr] gap-6 lg:gap-8 items-start">
+      <div className="relative isolate grid grid-cols-1 lg:grid-cols-[minmax(0,820px)_1fr] gap-6 lg:gap-8 items-start">
+        <ParticleField density={0.8} />
         <section className="surface-panel-active p-5 md:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
             <label htmlFor="client-request-input" className="text-sm font-semibold" style={{ color: 'var(--color-ink)' }}>
@@ -165,7 +167,7 @@ export function Home() {
         </section>
 
         <aside className="hidden lg:flex flex-col items-start gap-3 pt-4">
-          <RequestJourney active={state.draftInput.trim().length > 0} />
+          <HeroScene />
           <p className="text-sm max-w-[340px]" style={{ color: 'var(--color-secondary)' }}>
             ScopeHinge separates confirmed requests, unclear wording, exclusions and missing decisions — linked to exact quotes from your message.
           </p>

@@ -1,25 +1,25 @@
 # ScopeHinge testing record
 
-Verified on 28 December 2026 using macOS arm64, Node 24.24.0, npm 11.19.0 and Chromium 161.0.8219.4. Browser tests used the production bundle from an isolated source copy with a fresh lockfile install from the committed source archive, application commit `a8c982a`. The production JavaScript entry point was `index-DepxEYTe.js`.
+Verified on 29 December 2026 using macOS arm64, Node 24.24.0 and Chromium, on branch `feat/judge-ready`. All inputs are synthetic.
 
 | Gate | Command | Result |
 |---|---|---|
-| Fresh install | `npm ci --offline --no-audit --no-fund` | 303 packages from the local npm cache. npm printed install-script advisory messages. |
+| Fresh install | `npm ci` | Passed |
 | Types and lint | `npm run typecheck`, `npm run lint` | Passed |
-| Engine, portability and Worker | `npm test` | 30 passed over 3 files, including the sweep of 20 original synthetic fixtures and 10 variations. |
-| Production bundle | `npm run build` | Passed. Escrow code splits into a lazy chunk. Vite reported a main chunk over 500 kB minified. |
-| Browser end to end | `npm run test:e2e -- --workers=2` | 12 passed across 1440×900 desktop and 390×844 mobile-emulated Chromium. |
-| Worker preview | `npm run worker:dev -- --local --ip 127.0.0.1 --port 18788` | Four SPA routes returned 200 with CSP. Capability returned disabled and no-store. Unknown API returned JSON 404 and review POST returned 503. |
-| Rust format and lint | `cargo fmt --all -- --check`, `cargo clippy --offline --locked --all-targets -- -D warnings` in `contracts/escrow` | Passed |
-| Rust contract tests | `cargo test --offline --locked` in `contracts/escrow` | 4 passed |
-| Rust WASM | `stellar contract build --locked --manifest-path contracts/escrow/Cargo.toml` using Stellar CLI 30.1.0 | Passed, 13,304 bytes optimized. Plain Cargo WASM build requires the Stellar CLI build system for this SDK. |
-| Live testnet and public URL | — | Unverified |
+| Engine, answers, projects and Worker | `npm test` | 84 passed over 7 files |
+| Production bundle | `npm run build` | Passed. Main chunk 779 kB (248 kB gzip), over Vite's 500 kB warning |
+| Browser end to end | `npm run test:e2e -- --workers=2` | 32 passed, desktop and mobile-emulated Chromium, against a local `wrangler dev` |
+| Deploy dry run | `npx wrangler deploy --dry-run` | Passed. Nothing deployed |
+| Rust contract | unchanged in this round | Last run 28 December 2026: 4 tests passed |
 
-The browser suite covered fresh-input review, all three clipboard outputs, simulated clipboard denial, reduced motion, empty and direct routes, the shared agreement download and fresh-tab import, malformed import, cancellation and manual delivery. Axe reported zero critical or serious violations on the tested review screen. The local Worker journey recorded zero external requests, request bodies or browser errors. The review had no horizontal overflow at 320, 390, 768, 1024 and 1440px. Screenshots are in the [draft deck](ScopeHinge-Round2-Draft.pdf). The one-page A4 brief print sample retained the proposal and excluded the synthetic private note.
+## Partial coverage
 
-Open checks include live Groq consent and retention configuration, signed wallet and recovery paths, physical devices, Firefox and WebKit, comprehensive assistive-technology testing and signed-out public access. The Worker mocks verify status handling and provider timeout. Full browser coverage of stale AI responses and every edit permutation remains open.
+- Privacy sentinels are asserted on the proposal allowlist, not swept across copy, print and network together.
+- First-response-wins is proven by a unit fake and one manual local smoke with six concurrent submits.
+- Switching projects during a slow request, and print matching the selected draft, are not asserted.
+- Firefox, WebKit, physical devices, screen readers and a live Groq call are untested.
 
-## Self-run evaluation
+## Self-run evaluation (28 December 2026, earlier build)
 
 Ten original English requests and five paired variations were reserved outside the development fixture sweep. The first pass on the frozen candidate (`index-absIJpyW.js`) counted 32/33 explicit requirements retained, 1/33 unsupported confirmed classifications and 34/34 quote spans at the correct UTF-16 offsets. The missed requirement and unsupported classification were the same error. Online checkout was labelled as online payments. The follow-up regression corrected that classification. The reread of the same set is regression evidence. No volunteer or independent evaluator took part, and time to useful response was unmeasured.
 

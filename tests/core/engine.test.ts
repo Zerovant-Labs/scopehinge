@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { projectSession } from '../../src/core/project.ts'
-import {
+import { deriveTitle,
   analyzeRequest,
   createSessionFromResult,
   validateEvidence,
@@ -268,5 +268,13 @@ describe('ScopeHinge deterministic engine', () => {
     const r = analyzeRequest('Build a website with FastAPI backend. Not only desktop views.', 'pasted', 1, makeDeps())
     expect(r.points.some((p) => p.label.toLowerCase().includes('"fast"'))).toBe(false)
     expect(r.points.some((p) => p.polarity === 'negative')).toBe(false)
+  })
+})
+
+describe('deriveTitle', () => {
+  it('drops the greeting and cuts at a word', () => {
+    expect(deriveTitle([], 'Hi! Our bakery needs help with a seasonal menu and a few other things soon.')).toBe(
+      'Our bakery needs help with a seasonal menu…',
+    )
   })
 })

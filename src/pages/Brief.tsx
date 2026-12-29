@@ -8,6 +8,7 @@ import { selectBrief, selectProjection } from '../state/selectors.ts'
 import { BriefCompare } from '../ui/OutputEditor.tsx'
 import { CopyButton } from '../ui/CopyButton.tsx'
 import { OutputEditor } from '../ui/OutputEditor.tsx'
+import { EmptyArt } from '../illustrations/EmptyArt.tsx'
 
 export function Brief() {
   const { state, dispatch } = useSession()
@@ -17,6 +18,7 @@ export function Brief() {
   if (!session || !projection) {
     return (
       <div className="mx-auto max-w-xl py-16 text-center surface-panel p-8">
+        <EmptyArt kind="review" />
         <h1 className="page-title mb-3">No brief yet</h1>
         <p className="text-sm mb-6" style={{ color: 'var(--color-secondary)' }}>
           Paste and review a client request to build your editable brief and checklist.

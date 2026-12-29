@@ -35,7 +35,7 @@ export function SourcePanel({
 }: SourcePanelProps) {
   const [mobileView, setMobileView] = useState({ pointId: selectedPointId, expanded: false })
   const expandedMobile = mobileView.pointId === selectedPointId ? mobileView.expanded : selectedPointId !== null
-  const selectedRef = useRef<HTMLButtonElement | null>(null)
+  const selectedRef = useRef<HTMLSpanElement | null>(null)
 
   const segments = useMemo<TextSegment[]>(() => {
     const raw = source.raw
@@ -163,17 +163,23 @@ export function SourcePanel({
               ? 'quote-mark quote-mark-unclear'
               : 'quote-mark quote-mark-confirmed'
           return (
-            <button
+            <span
               key={`${seg.start}-${targetId}`}
               ref={seg.selected ? selectedRef : null}
-              type="button"
+              role="button"
+              tabIndex={0}
               onClick={() => onSelectPoint(targetId)}
-              className={`${cls} inline text-left align-baseline font-inherit`}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' && e.key !== ' ') return
+                e.preventDefault()
+                onSelectPoint(targetId)
+              }}
+              className={cls}
               aria-pressed={seg.selected}
               data-status={seg.status ?? undefined}
             >
               {seg.text}
-            </button>
+            </span>
           )
         })}
       </div>

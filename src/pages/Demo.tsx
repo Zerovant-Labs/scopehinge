@@ -4,8 +4,10 @@ import { ArrowRight } from 'lucide-react'
 import { SAMPLE_REQUESTS } from '../../shared/constants.ts'
 import { useSession } from '../state/commands.ts'
 import { ConfirmationDialog } from '../ui/ConfirmationDialog.tsx'
+import { useStagger } from '../fx/hooks.ts'
 
 export function Demo() {
+  const listRef = useStagger()
   const { state, dispatch } = useSession()
   const navigate = useNavigate()
   const [pending, setPending] = useState<string | null>(null)
@@ -24,7 +26,7 @@ export function Demo() {
         </p>
       </div>
 
-      <div className="space-y-4">
+      <div ref={listRef} className="space-y-4">
         {SAMPLE_REQUESTS.map((sample) => (
           <section key={sample.id} className="surface-panel-active p-6 space-y-3">
             <h2 className="text-xl font-semibold" style={{ fontFamily: 'var(--font-sans)' }}>

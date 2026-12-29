@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useReducer } from 'react'
+import { lazy, Suspense, useEffect, useReducer, type ReactNode } from 'react'
 import { BrowserRouter, Link, Outlet, Route, Routes } from 'react-router'
 import { MotionConfig } from 'motion/react'
 import { Brief } from './pages/Brief.tsx'
@@ -18,14 +18,27 @@ import { SessionContext } from './state/commands.ts'
 import { appReducer, initialAppState } from './state/reducer.ts'
 import { SaveStatus } from './ui/Projects.tsx'
 import { Shell } from './ui/Shell.tsx'
+import { PageTransition } from './fx/PageTransition.tsx'
+import { ParticleField } from './fx/ParticleField.tsx'
+import { EmptyArt } from './illustrations/EmptyArt.tsx'
 
 const LazyEscrow = lazy(() =>
   import('./pages/Escrow.tsx').then((m) => ({ default: m.Escrow })),
 )
 
+function Guest({ children }: { children: ReactNode }) {
+  return (
+    <div className="relative isolate min-h-screen">
+      <ParticleField density={0.6} />
+      <main className="mx-auto max-w-xl px-4 py-10">{children}</main>
+    </div>
+  )
+}
+
 function NotFound() {
   return (
     <div className="mx-auto max-w-xl py-16 text-center surface-panel p-8 space-y-4">
+      <EmptyArt kind="review" />
       <h1 className="page-title">Page not found</h1>
       <p className="text-sm" style={{ color: 'var(--color-secondary)' }}>
         That route does not exist. Start a new review or head back to an example.
@@ -60,9 +73,9 @@ export function App() {
       <SessionContext.Provider value={{ state, dispatch, hasUnsavedWork }}>
         <BrowserRouter>
           <Routes>
-            <Route path="/respond" element={<main className="mx-auto max-w-xl p-4"><Respond /></main>} />
-            <Route path="/proposal" element={<main className="mx-auto max-w-xl p-4"><Proposal /></main>} />
-            <Route element={<Shell><SaveStatus /><Outlet /></Shell>}>
+            <Route path="/respond" element={<Guest><Respond /></Guest>} />
+            <Route path="/proposal" element={<Guest><Proposal /></Guest>} />
+            <Route element={<Shell><SaveStatus /><PageTransition><Outlet /></PageTransition></Shell>}>
               <Route path="/" element={<Home />} />
               <Route path="/create" element={<Create />} />
               <Route path="/review" element={<Review />} />

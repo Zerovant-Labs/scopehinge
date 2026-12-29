@@ -3,6 +3,8 @@ import { useLocation } from 'react-router'
 import { parseGuestFragment, readQuestionRoom, submitAnswers } from '../io/rooms.ts'
 import type { RoomAccess } from '../io/rooms.ts'
 import type { QuestionView } from '../../shared/room.ts'
+import { burst } from '../fx/burst.ts'
+import { ReplyScene } from '../illustrations/ReplyScene.tsx'
 
 type Status =
   | { name: 'loading' }
@@ -41,7 +43,7 @@ function RespondForm({ access }: { access: RoomAccess }) {
     return () => controller.abort()
   }, [fetchStatus])
 
-  async function submit(view: QuestionView) {
+  async function submit(view: QuestionView, button: Element | null) {
     const filled = view.questions.map((_, i) => (answers[i] ?? '').trim())
     if (filled.every((a) => !a)) {
       setError('Answer at least one question before sending.')
@@ -51,6 +53,7 @@ function RespondForm({ access }: { access: RoomAccess }) {
     setError('')
     const res = await submitAnswers(access, filled)
     if (res.ok) {
+      if (button) burst(button)
       setStatus({ name: 'sent', sent: view.questions.map((question, i) => ({ question, answer: filled[i] ?? '' })) })
     } else if (res.code === 'already_submitted') {
       setStatus({ name: 'received' })
@@ -80,6 +83,7 @@ function RespondForm({ access }: { access: RoomAccess }) {
   if (status.name === 'received') {
     return (
       <div className="surface-panel p-6 space-y-2" role="status">
+        <ReplyScene state="received" />
         <h2 className="text-lg font-semibold">A response has been received</h2>
         <p className="text-sm" style={muted}>Only one response is accepted. You can close this page.</p>
       </div>
@@ -89,6 +93,7 @@ function RespondForm({ access }: { access: RoomAccess }) {
   if (status.name === 'sent') {
     return (
       <div className="surface-panel p-6 space-y-3" role="status">
+        <ReplyScene state="sent" />
         <h2 className="text-lg font-semibold">Your response was sent</h2>
         {status.sent.map((s) => (
           <div key={s.question} className="text-sm">
@@ -106,9 +111,10 @@ function RespondForm({ access }: { access: RoomAccess }) {
       className="surface-panel p-6 space-y-4"
       onSubmit={(e) => {
         e.preventDefault()
-        void submit(view)
+        void submit(view, (e.nativeEvent as SubmitEvent).submitter)
       }}
     >
+      <ReplyScene state="ready" className="w-full max-w-[220px] h-auto mx-auto" />
       <p className="text-sm" style={muted}>
         Answer what you can and leave the rest blank. You can send one response only. Anyone holding this link can respond,
         so your identity is not verified. This link expires {new Date(view.expiresAt).toLocaleString()}.

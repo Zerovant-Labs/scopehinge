@@ -3,6 +3,7 @@ import { Copy } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import { copyPlainText } from '../io/copy.ts'
 import { useSession } from '../state/commands.ts'
+import { burst } from '../fx/burst.ts'
 
 interface CopyButtonProps {
   text: string
@@ -40,10 +41,11 @@ export function CopyButton({ text, label, variant = 'secondary', className = '' 
     }
   }, [fallback])
 
-  async function handleCopy() {
+  async function handleCopy(button: Element) {
     const result = await copyPlainText(text)
     if (result.ok) {
       setCopied(true)
+      burst(button)
       dispatch({ type: 'NOTIFY', message: `${label} copied to clipboard.`, tone: 'success' })
       if (timerRef.current) window.clearTimeout(timerRef.current)
       timerRef.current = window.setTimeout(() => setCopied(false), 1600)
@@ -57,7 +59,7 @@ export function CopyButton({ text, label, variant = 'secondary', className = '' 
     <>
       <button
         type="button"
-        onClick={() => void handleCopy()}
+        onClick={(e) => void handleCopy(e.currentTarget)}
         className={`${variant === 'primary' ? 'btn-primary' : 'btn-secondary'} ${className}`}
       >
         {copied ? (

@@ -20,6 +20,9 @@ import { CopyButton } from '../ui/CopyButton.tsx'
 import { FactRow } from '../ui/FactRow.tsx'
 import { Inspector } from '../ui/Inspector.tsx'
 import { SourcePanel } from '../ui/SourcePanel.tsx'
+import { EmptyArt } from '../illustrations/EmptyArt.tsx'
+import { CountUp } from '../fx/CountUp.tsx'
+import { useStagger } from '../fx/hooks.ts'
 
 export function Review() {
   const { state, dispatch } = useSession()
@@ -45,6 +48,7 @@ export function Review() {
   const session = state.session
   const source = selectCurrentSource(session)
   const counts = selectCounts(session)
+  const listRef = useStagger<HTMLDivElement>(undefined, [session?.id, session?.activeFilter])
   const filteredPoints = selectFilteredPoints(session)
   const topDecision = selectTopDecision(session)
   const openDecisions = selectOpenDecisions(session)
@@ -65,6 +69,7 @@ export function Review() {
   if (!session || !source) {
     return (
       <div className="mx-auto max-w-xl py-16 text-center surface-panel p-8">
+        <EmptyArt kind="review" />
         <h1 className="page-title mb-3">No active review</h1>
         <p className="text-sm mb-6" style={{ color: 'var(--color-secondary)' }}>
           Paste a client request or choose an example to inspect evidence, questions and an editable brief.
@@ -159,7 +164,7 @@ export function Review() {
             </form>
           ) : (
             <>
-              <h1 ref={headingRef} tabIndex={-1} className="page-title truncate">
+              <h1 ref={headingRef} tabIndex={-1} className="page-title line-clamp-2 break-words pb-1">
                 {session.title}
               </h1>
               <button
@@ -228,10 +233,10 @@ export function Review() {
               <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter items by status">
                 {(
                   [
-                    { key: 'all', label: `All (${counts.all})` },
-                    { key: 'confirmed', label: `Confirmed (${counts.confirmed})` },
-                    { key: 'unclear', label: `Unclear (${counts.unclear})` },
-                    { key: 'missing', label: `Missing (${counts.missing})` },
+                    { key: 'all', label: 'All' },
+                    { key: 'confirmed', label: 'Confirmed' },
+                    { key: 'unclear', label: 'Unclear' },
+                    { key: 'missing', label: 'Missing' },
                   ] as Array<{ key: StatusFilter; label: string }>
                 ).map((f) => {
                   const active = session.activeFilter === f.key
@@ -248,7 +253,7 @@ export function Review() {
                         color: active ? 'var(--color-brand)' : 'var(--color-secondary)',
                       }}
                     >
-                      {f.label}
+                      {f.label} (<CountUp value={counts[f.key]} />)
                     </button>
                   )
                 })}
@@ -283,12 +288,14 @@ export function Review() {
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <Link
-                      to={`/clarify?decision=${encodeURIComponent(topDecision.id)}`}
-                      className="btn-secondary text-xs"
-                    >
-                      Try scenario
-                    </Link>
+                    {topDecision.exampleKind && (
+                      <Link
+                        to={`/clarify?decision=${encodeURIComponent(topDecision.id)}`}
+                        className="btn-secondary text-xs"
+                      >
+                        Try scenario
+                      </Link>
+                    )}
                     <CopyButton
                       text={session.questionOverrides[topDecision.id] ?? topDecision.prompt}
                       label="Copy question"
@@ -334,7 +341,7 @@ export function Review() {
               </div>
             )}
 
-            <div className="divide-y" style={{ borderColor: 'var(--color-border)' }}>
+            <div ref={listRef} className="divide-y divide-[var(--color-border)]">
               {filteredPoints.map((pt) => (
                 <div
                   key={pt.id}

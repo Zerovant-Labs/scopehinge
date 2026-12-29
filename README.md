@@ -1,6 +1,6 @@
 # ScopeHinge
 
-Evidence-backed project brief review before you quote. Paste a client request, inspect confirmed requirements, unclear wording, exclusions and missing decisions linked to exact source quotes, generate an editable brief, checklist and client questions, prepare versioned agreements, and log wallet-free deliveries.
+Evidence-backed project brief review for one freelancer and one client. Paste a request, check every finding against the original, ask the client by link, preview what each answer changes, then send a frozen version for a response.
 
 ## Quick start
 
@@ -20,33 +20,29 @@ npm run test:e2e
 
 Start with the editable **Salon website** example or paste a new request. Open the highest-priority question, then go to **Brief & checklist** and try each copy action. **Prepare agreement** opens the wallet-free handoff.
 
-For the optional local Worker, run `npm run build` and `npm run worker:dev`. The Worker starts with enrichment disabled.
+`npm run dev` builds and serves the full app with a local Worker on port 5173. No cloud account is needed. `npm run dev:ui` runs Vite alone, without `/api`. AI enrichment is disabled by default.
 
-## Architecture & routes
+## Routes
 
-- `/` — Paste a client request or load an editable example (`Salon website`, `Video exports`, `Logo handover`).
-- `/create` — Optional one-page guided request composer.
-- `/review` — Sticky original request with inline UTF-16 quote highlights, scope review rows, status filters, highest-impact question, contextual SVG illustration and inspector.
-- `/clarify` — Illustrative client-moment previews (`BookingScene`, `ClipMatrix`), private prediction, and manual client reply comparison.
-- `/questions` — Editable greeting and prioritised client-ready questions with reorder, remove, restore and custom entries.
-- `/brief` — Builder task checklist, separate private notes, editable brief preview, Copy brief, Copy checklist, Print / Save PDF (A4) and private review export.
-- `/agreement` — Readiness gates by named blocker, fixed terms, immutable SHA-256 snapshots, allowlisted share JSON export and strict Zod import.
-- `/delivery` — Versioned manual delivery log with HTTPS-only external preview URL validation.
-- `/escrow` — Lazy-loaded experimental Stellar Testnet USDC route (read-only in this release).
-- `/demo`, `/privacy` — Editable examples and privacy/limitations disclosure.
+- `/` - paste a request, open an editable example, import, or resume a saved project.
+- `/create` - guided request composer.
+- `/review` - original beside findings, quote jump, edit, undo, add missed detail, "Check the original".
+- `/questions`, `/clarify` - outgoing questions, client link, reply inbox and change preview.
+- `/brief` - editable brief, checklist, copy and print.
+- `/agreement`, `/delivery` - frozen versions, client proposal link, delivery records.
+- `/respond`, `/proposal` - client pages opened from a link. No owner data or navigation.
+- `/demo`, `/privacy`, `/escrow` (research status only).
 
-## Verified local status
+## Status
 
-- **Local engine & Worker tests**: 30/30 passing (Vitest, including all 30 synthetic fixtures in `execution/fixtures/review.json`).
-- **Browser QA**: 12/12 passing (Playwright Chromium desktop 1440×900 & mobile 390×844, axe-core WCAG AA check, reduced-motion check, zero external requests in local mode).
-- **Optional Groq Worker**: Implemented with strict JSON Schema validation, origin checks, rate-limiter binding, timeout and explicit per-request consent UI; disabled by default (`AI_ENABLED="false"`).
-- **Optional Stellar Testnet Escrow**: Pure settlement guards and Soroban contract (`contracts/escrow/`) implemented locally; live funding and wallet signing are unavailable in this release.
-- **Public URL**: Not deployed yet. The [Round 2 draft PDF](docs/ScopeHinge-Round2-Draft.pdf) uses the verified local build.
+- 84 Vitest and 32 Playwright tests pass locally. See [testing](docs/testing.md).
+- No deployment or public URL is verified.
 
 ## Known limits
 
-- Memory-only session by default; refreshing or closing the tab clears working data.
-- Rule-based extraction covers common English scope clauses and leaves ambiguous text open for human review.
-- No live multi-user collaboration, automated arbitration, or real-money escrow in Round 2.
+- Unsaved by default. Saving on a device or creating a client link stores the project in the browser.
+- Client links are bearer links that expire after 72 hours. Identity is not verified.
+- Extraction is rule-based English. Unmatched text stays visible as unresolved.
+- No accounts, multi-stakeholder review or payments.
 
-See [docs/architecture.md](docs/architecture.md), [docs/testing.md](docs/testing.md), [docs/release.md](docs/release.md), and [docs/disclosure.md](docs/disclosure.md).
+See [architecture](docs/architecture.md), [release](docs/release.md) and [disclosure](docs/disclosure.md).
