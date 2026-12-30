@@ -161,11 +161,17 @@ export function changeBaseline(session: Session): Baseline {
       : 'agreed by link response, identity not verified'
   const terms = version.terms
   const newest = Math.max(...session.agreementVersions.map((v) => v.versionNumber))
+  const of = (...kinds: string[]) => (terms.items ?? []).filter((i) => kinds.includes(i.kind)).map((i) => i.text)
+  const pageCounts = terms.scope.flatMap((t) => {
+    const names = /^Pages: (.+)$/.exec(t)?.[1]?.split(', ')
+    return names ? [`${names.length} pages`] : []
+  })
   const texts = [
     ...terms.scope,
+    ...pageCounts,
     ...(version.supportingExcerpts?.map((e) => e.exact) ?? []),
     ...terms.dependencies.map((d) => d.label),
-    ...(terms.items ?? []).filter((i) => ['constraint', 'date', 'later'].includes(i.kind)).map((i) => i.text),
+    ...of('constraint', 'date', 'later'),
   ]
   const price = terms.priceAmount && `${terms.priceCurrency} ${terms.priceAmount}`.trim()
   return {
@@ -175,9 +181,10 @@ export function changeBaseline(session: Session): Baseline {
       `Approval: ${how}.` +
       (newest > version.versionNumber ? ` Version ${newest} is newer and not approved, so it is not used.` : ''),
     requirements: [
-      ...texts.map((t) => read(t)),
-      ...terms.exclusions.map((t) => ({ ...read(t), excluded: true })),
       ...(price ? [read(price)] : []),
+      ...texts.map((t) => read(t)),
+      ...of('budget').map((t) => read(t.replace(/^[^:]+: /, ''))),
+      ...terms.exclusions.map((t) => ({ ...read(t), excluded: true })),
       ...(terms.proposedDeadline ? [read(terms.proposedDeadline)] : []),
     ],
   }
@@ -222,7 +229,7 @@ function compare(item: Requirement, all: Requirement[]): ChangeItem[] {
     if (match) {
       const status: ChangeStatus = q.count > match.old.count ? 'increased' : q.count < match.old.count ? 'decreased' : 'covered'
       if (status === 'covered' && match.r.per !== item.per) found.push(result('review', match.r, 'The per-item distribution differs.'))
-      else found.push(result(status, match.r, `${match.old.count} ${match.old.unit} before, ${q.count} now.`))
+      else found.push(result(status, match.r, `${match.old.count} ${match.old.unit}${match.old.count === 1 ? '' : 's'} before, ${q.count} now.`))
       continue
     }
     const near = all.find((r) => r.quantities.some((old) => old.count === q.count) && shared(item.tokens, r.tokens) > 0)

@@ -147,6 +147,9 @@ export function selectReadiness(session: Session | null) {
     blockersStart.push('Create an agreement snapshot with deliverables and acceptance criteria.')
   } else {
     if (!latest.terms.deliveryCriteria.trim()) blockersStart.push('Add an observable delivery criterion.')
+    for (const item of latest.terms.items ?? []) {
+      if (item.kind === 'open') blockersStart.push(`Open in version ${latest.versionNumber}. ${item.text}`)
+    }
     if (stale) blockersStart.push('Reviewed scope changed, or terms were edited, after the latest version. Create a new version.')
     if (response?.decision !== 'agrees') {
       blockersStart.push(`No client agreement received for version ${latest.versionNumber}.`)

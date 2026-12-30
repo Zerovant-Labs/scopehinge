@@ -10,7 +10,7 @@ export function ProposalTerms({ p }: { p: ProposalPayload }) {
     ['Budget mentioned (not an agreed fee)', p.budget],
     ['Later work (not in this scope)', p.laterWork],
     ['Responsibilities', p.dependencies.map((d) => `${d.owner}: ${d.label} (${d.status.replace('_', ' ')})`)],
-    ['Still to be confirmed', p.unresolved],
+    ['Still to be confirmed', p.unresolved?.filter((u) => !/^(Fee|Proposed deadline|Revision allowance|Review period|Cancellation terms):/.test(u))],
   ] as const
   const terms = [
     ['Acceptance', p.deliveryCriteria],

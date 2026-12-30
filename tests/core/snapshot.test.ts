@@ -18,7 +18,7 @@ function freeze(session: Session, patch: Partial<AgreementVersion> = {}): Agreem
     status: 'proposed',
     createdAt: '2026-12-30T10:00:00.000Z',
     digest: null,
-    terms: { ...draftTerms(session), deliveryCriteria: 'Upload works.' },
+    terms: draftTerms({ ...session, drafts: { ...session.drafts, agreement: { first: { deliveryCriteria: 'Upload works.' } } } }),
     evidenceRefs: [],
     acknowledgedAt: null,
     ...patch,

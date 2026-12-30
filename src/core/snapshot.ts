@@ -26,7 +26,10 @@ export function snapshotItems(session: Session): SnapshotItem[] {
     ...p.exclusions.map((l) => item(l, 'exclusion')),
     ...p.constraints.map((l) => {
       const pt = point(l)
-      if (pt?.subject === 'budget') return item(l, 'budget', `${BUDGET_PREFIX}${pt.quantity ?? l.text}`)
+      if (pt?.subject === 'budget') {
+        const condition = pt.condition && !pt.quantity?.includes(pt.condition) ? ` ${pt.condition}` : ''
+        return item(l, 'budget', `${BUDGET_PREFIX}${pt.quantity ?? l.text}${condition}`)
+      }
       return item(l, pt?.kind === 'date' ? 'date' : 'constraint')
     }),
     ...p.calculations.map((l) => item(l, 'quantity')),
@@ -43,7 +46,8 @@ export function draftTerms(session: Session): DraftTerms {
   const latest = session.agreementVersions[session.agreementVersions.length - 1]
   const draft = session.drafts?.agreement?.[latest?.id ?? 'first'] ?? {}
   const saved = { ...latest?.terms, ...draft }
-  const items = snapshotItems(session)
+  const criteria = saved.deliveryCriteria?.trim()
+  const items = snapshotItems(session).filter((i) => !(criteria && i.text === 'Acceptance criteria: To be confirmed'))
   const of = (kind: SnapshotItem['kind']) => items.filter((i) => i.kind === kind)
   return {
     title: session.title,
