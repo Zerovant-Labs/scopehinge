@@ -2,28 +2,50 @@
 
 [Docs index](README.md)
 
-Verified on 30 December 2026 from a clean clone using macOS arm64, Node 24.24.0 and Chromium, on branch `feat/judge-ready`. All inputs are synthetic.
+Verified on 30 December 2026 from a clean clone of application commit `d379fcf` on macOS 27.3 (arm64), Node 24.24.0, npm 11.19.0, Playwright 1.66.1 with Chromium. All inputs are synthetic.
 
 | Gate | Command | Result |
 |---|---|---|
 | Fresh install | `npm ci` | Passed |
 | Types and lint | `npm run typecheck`, `npm run lint` | Passed |
-| Engine, answers, projects and Worker | `npm test` | 89 passed over 9 files |
-| Production bundle | `npm run build` | Passed. Main chunk 779 kB (248 kB gzip), over Vite's 500 kB warning |
-| Browser end to end | `npm run test:e2e -- --workers=2` | 36 passed, desktop and mobile-emulated Chromium, against a local `wrangler dev` |
+| Engine, answers, projects and Worker | `npm test` | 131 passed over 12 files |
+| Production bundle | `npm run build` | Passed. Main chunk 752 kB (244 kB gzip), over Vite's 500 kB warning |
+| Browser end to end | `npm run test:e2e -- --workers=2` | 56 passed, desktop and mobile-emulated Chromium, against a local `wrangler dev` |
 | Deploy dry run | `npx wrangler deploy --dry-run` | Passed. Nothing deployed |
 | Rust contract | `cargo test` in `contracts/escrow` | 4 passed |
 
+Earlier baseline at `e38631c`: 89 unit and Worker tests, 36 browser cases. Browser cases run in two emulated profiles; they are not two people.
+
+## Regressions fixed in this round
+
+| Reproduce with | Before | After |
+|---|---|---|
+| Approve 3 blog posts, then check "Make it 9 blog posts" | Already agreed | Increased |
+| "Visitors can join the newsletter" | Login recorded | Newsletter subscription |
+| "Teachers can upload files and students can download them" | Actions lost | Both role actions kept |
+| Guest answers "Ask me tomorrow" to the page question | Accepted as page names | Question stays open |
+| Edit "12" to "10" in the brief, then open Agreement | Draft could be replaced silently | Difference shown, freezing waits for a choice |
+| Approve a bakery site with page names, open the guest proposal | No page names or budget | Pages, exclusions and budget mention shown |
+| AI reply for another revision | Accepted | Rejected |
+| "Budget up to ₹25,000 if approved", open the guest proposal | "if approved" dropped | Condition kept |
+| Filled acceptance criteria, then create a proposal | Also listed as "To be confirmed" | Listed once |
+| Approve a scope with open items | Ready to start: Ready | Open, with the item named |
+| "Make it 6 pages, budget $900" after approval | No amount recorded before | Page count and budget compared |
+
+Tests: `tests/core/` (`integration`, `snapshot`, `changes`, `extraction`, `answers`) and `tests/e2e/`.
+
 ## Live site (30 December 2026)
 
-Against <https://scopehinge.av555v5.workers.dev> with sample data: `/`, `/review`, `/brief` and `/privacy` returned 200, unknown `/api` paths returned JSON 404 (one Cloudflare 1042 in the first seconds after deploy), and one Chromium run completed review, AI suggestions, client link, phone-sized answer and brief with no page errors. The AI cooldown was active afterwards.
+<https://scopehinge.av555v5.workers.dev> served build `e38631c`. None of the fixes above are live until the release candidate is deployed.
 
-## Partial coverage
+## Not covered
 
-- Privacy sentinels are asserted on the proposal allowlist, not swept across copy, print and network together.
-- First-response-wins is proven by a unit fake and one manual local smoke with six concurrent submits.
+- Privacy sentinels are checked on proposals and guest traffic, not swept across copy, print and network together.
+- First-response-wins is proven by a unit fake and one manual local run with six concurrent submits.
 - Switching projects during a slow request, and print matching the selected draft, are not asserted.
-- Firefox, WebKit, physical devices and screen readers are untested. One live Groq call with synthetic text returned 200 in 1.4 s on 29 December 2026.
+- Firefox, WebKit, physical devices and screen readers are untested.
+- No live AI call was made on `d379fcf`. One call with synthetic text returned 200 on 29 December 2026.
+- No independent evaluator, interview or user study.
 
 ## Self-run evaluation (28 December 2026, earlier build)
 

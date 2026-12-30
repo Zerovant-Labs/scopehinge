@@ -35,7 +35,8 @@ The review engine has no network access. Text leaves the browser only for client
   - `verify.ts`: Evidence offset verification and edit proposal drift detection.
   - `coverage.ts`: Maps each sentence to linked, unresolved or background.
   - `answers.ts`, `evidence.ts`: One pure function previews and applies a client answer.
-  - `changes.ts`: Compares a later client message with the agreed scope and drafts a reply. Matching is by wording.
+  - `snapshot.ts`: The single list of agreement terms, material-change detection and the one approval rule. Proposals, exports and checks all read it.
+  - `changes.ts`: Compares a later client message with the approved snapshot (or the draft) by quantity, money, date and wording, and drafts a reply. Advisory.
 - `src/state/`: Single `useReducer` session store with bounded undo history (30 snapshots).
 - `src/io/`: Browser side effects only (`copy.ts`, `print.ts`, `portable.ts`, `ai.ts`, `projects.ts` (saved projects), `links.ts` (owner link keys, kept outside project state), `rooms.ts` (Worker client)).
 - `src/illustrations/`: Original inline SVG components (`HingeMark`, `HeroScene`, `ReplyScene`, `EmptyArt`, `BookingScene`, `ClipMatrix`, `DecisionFork`, `ReceiptPath`, `QuantityShift`) using `useId()`, Motion easing `[0.22, 1, 0.36, 1]` and `prefers-reduced-motion`.

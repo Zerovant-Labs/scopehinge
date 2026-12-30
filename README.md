@@ -9,11 +9,11 @@ Paste a client request. Get an editable brief, a checklist and the questions wor
 ![React 19](https://img.shields.io/badge/React-19-5B35C8?logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-5B35C8?logo=typescript&logoColor=white)
 ![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-FFAC78?logo=cloudflare&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-89_unit_%7C_36_browser-116648)
+![Tests](https://img.shields.io/badge/tests-131_unit_%7C_56_browser-116648)
 
 [Screenshots](#screenshots) · [How it works](#how-it-works) · [Setup](#setup-and-run) · [Deploy](#deploy) · [Docs](docs/README.md)
 
-<img src="docs/screenshots/home.png" alt="ScopeHinge home page" width="900">
+<img src="docs/submission/img/home.png" alt="ScopeHinge home page" width="900">
 
 </div>
 
@@ -22,12 +22,12 @@ Built for solo freelancers and developers. Solo project by Ayush Verma, team Zer
 | Link | URL |
 |---|---|
 | Live website | <https://scopehinge.av555v5.workers.dev> |
-| Demo video | _TODO: add video link_ |
-| Presentation | _TODO: add deck link_ |
+| Source | <https://github.com/Zerovant-Labs/scopehinge> |
+| Round 2 report | [docs/ScopeHinge-Round2.pdf](docs/ScopeHinge-Round2.pdf) |
 
 ## How it works
 
-![Animated walkthrough on the home page](docs/screenshots/workflow.png)
+![Animated walkthrough on the home page](docs/submission/img/workflow.png)
 
 ```mermaid
 flowchart LR
@@ -53,11 +53,11 @@ AI suggestions (Groq) are an optional button. The review itself is rule-based an
 
 | Review | Client questions |
 |---|---|
-| ![Review](docs/screenshots/review.png) | ![Client questions](docs/screenshots/questions.png) |
-| **AI suggestions** | **Brief and checklist** |
-| ![AI suggestions](docs/screenshots/ai-suggestions.png) | ![Brief](docs/screenshots/brief.png) |
-| **Scope change check** | **Client view on a phone** |
-| ![Scope change check](docs/screenshots/change-check.png) | <img src="docs/screenshots/client-mobile.png" alt="Client questions on a phone" width="260"> |
+| ![Review](docs/submission/img/review.png) | ![Client questions](docs/submission/img/questions.png) |
+| **Brief and checklist** | **Agreement and readiness** |
+| ![Brief](docs/submission/img/brief.png) | ![Agreement](docs/submission/img/agreement.png) |
+| **Later-request check** | **Client view on a phone** |
+| ![Later-request check](docs/submission/img/change.png) | <img src="docs/submission/img/guest-answer.png" alt="Client questions on a phone" width="260"> |
 
 Screenshots show sample data.
 
@@ -116,6 +116,8 @@ Open <http://localhost:5173>. This builds the app and serves it with a local Wor
 | `npm test` | Unit and Worker tests (Vitest) |
 | `npm run build` | Type check and production build |
 | `npm run test:e2e` | Browser tests (Playwright); build first |
+| `npm run report` | Regenerate the Round 2 PDF |
+| `npm run report:shots` | Retake report screenshots (needs `npm run dev` running) |
 | `npm run deploy` | Build and deploy to Cloudflare |
 
 For the first browser test run, install Chromium with `npx playwright install chromium`.
@@ -159,6 +161,12 @@ Work stays in the browser tab unless you save it, create a client link or reques
 - Client links expire after 72 hours. Anyone holding a link can use it; identity is not verified.
 - No accounts, multi-stakeholder review or payments.
 - Firefox, Safari and real devices are untested.
+
+## Round 3 plan (not shipped)
+
+1. **Adaptive clarification across stakeholders.** Move from a guest answer and limited follow-ups to assigned reviewers, separate answers, disagreement handling, reassignment and follow-ups for pages, file handover and dates. A designer and client give incompatible page lists. The decision remains unresolved until reconciled, then only dependent questions change.
+2. **Acceptance evidence and client-approved changes per requirement.** Move from general criteria, a delivery log and advisory comparison to observable checks grounded in answers, attached delivery evidence, defect versus new-work review, a copyable change recap, exact approval history and reapproval of affected work. Demonstrate an approved three-page site, an extra-page request and a defect. Preserve unaffected checks and show the approved revision.
+3. **Milestone approval and recovery on Stellar Testnet.** Extend the experimental contract and off-platform payment baseline to wallet-backed test USDC milestones, independent acceptance, partial release and a defined dispute, timeout and refund path. Demonstrate a two-milestone test in which one releases once and the other remains held until a tested resolution. Require wallet, contract, network, duplicate-action and recovery verification. No real money, mainnet, fraud guarantee or live payment claim. Keep payment functionality optional and outside the Round 2 build.
 
 ## More
 

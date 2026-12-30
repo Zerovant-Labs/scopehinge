@@ -12,6 +12,8 @@
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "test:e2e": "playwright test",
+    "report": "node docs/submission/build-pdf.mjs",
+    "report:shots": "node docs/submission/screenshots.mjs",
     "worker:dev": "wrangler dev",
     "deploy": "npm run build && wrangler deploy",
     "cf-typegen": "wrangler types --include-runtime=false worker/env.d.ts"

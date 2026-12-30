@@ -8,7 +8,9 @@
 
 ## AI assistance disclosure
 
-- Gemini assisted with the initial plan, specification and reference mockups. OpenAI Codex continued implementation, regression testing, browser verification and the submission draft. Anthropic Claude Code implemented the follow-up round (extraction fixes, saved projects, client links, proposal handoff, motion and illustrations, tests and documentation). Ayush Verma supplied the product direction and remains the sole participant.
+- ChatGPT helped with Round 1 research, planning and layout. Gemini helped with planning and interface mockups.
+- OpenAI Codex and Anthropic Claude Code did substantial implementation, interface work, testing, documentation and the Round 2 report.
+- Ayush Verma chose the problem and scope, set direction, reviewed builds, configured credentials and handles deployment and submission. Commit authorship does not mean every line was typed by hand.
 - Local development and planning materials (including executor instructions and AI-generated UI reference PNGs) are intentionally excluded from Git tracking via commit `56a3a2c` (`chore: exclude local development and planning materials`), while application code, synthetic test fixtures (`execution/fixtures/review.json`) and documentation remain tracked.
 - All UI artwork in the local release (`src/illustrations/`) is original inline SVG code; no mockup PNGs are embedded in the application.
 
