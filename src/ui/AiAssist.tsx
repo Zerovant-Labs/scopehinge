@@ -103,7 +103,7 @@ export function AiAssist() {
   return (
     <section aria-labelledby="ai-assist" className="rounded-2xl border-2 p-3 space-y-2" style={{ borderColor: 'var(--color-brand)', background: 'linear-gradient(120deg, var(--color-selected), #fff3ec)' }}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-1 min-w-0">
+        <div className="space-y-1 min-w-0 basis-[300px] grow-[999]">
           <h2 id="ai-assist" className="flex flex-wrap items-center gap-2 text-lg font-semibold">
             AI suggestions
             <span className="rounded-full bg-[var(--color-ink)] px-2 py-0.5 text-[11px] font-semibold text-white">Premium</span>
@@ -111,7 +111,7 @@ export function AiAssist() {
           <p className="text-xs">Questions, resolutions and proposal wording. Free for judges while in development.</p>
           <p className="text-xs" style={muted}>Sends your text to Groq. Remove sensitive details.</p>
         </div>
-        <button type="button" className="btn-primary text-sm shadow-lg w-full" disabled={busy || !enabled || cooling} onClick={() => void run()}>
+        <button type="button" className="btn-primary text-sm shadow-lg grow" disabled={busy || !enabled || cooling} onClick={() => void run()}>
           <Sparkles className="h-4 w-4" aria-hidden="true" />
           {busy ? 'Thinking…' : cooling ? `Available in ${Math.floor(wait / 60)}:${String(wait % 60).padStart(2, '0')}` : 'Get AI suggestions'}
         </button>

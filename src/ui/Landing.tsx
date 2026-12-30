@@ -1,13 +1,8 @@
 import { ArrowUp, FileCheck2, Link2, ListChecks, Quote, ShieldCheck, Sparkles } from 'lucide-react'
 import { motion } from 'motion/react'
+import { WorkflowStory } from '../illustrations/WorkflowStory.tsx'
 
 const WORK = ['Websites', 'Booking systems', 'Online stores', 'Video edits', 'Logo design', 'Scripts and tools', 'Translation', 'Proofreading']
-
-const STEPS = [
-  ['Review', 'Paste the message. Requests, unclear wording, exclusions and gaps separate out.'],
-  ['Ask and agree', 'Send questions or a frozen proposal by link. No sign-up for your client.'],
-  ['Guard the scope', 'Check later messages against what was agreed and copy a calm reply.'],
-]
 
 const FEATURES = [
   { icon: Quote, title: 'Proof for every line', body: 'Each finding points to the exact words your client wrote.' },
@@ -28,6 +23,11 @@ const rise = (delay: number) => ({
 export function Landing({ onStart }: { onStart: () => void }) {
   return (
     <div className="mt-10 space-y-14">
+      <section aria-labelledby="how-it-works" className="space-y-4 scroll-mt-24">
+        <h2 id="how-it-works" className="page-title text-center">From messy message to agreed scope</h2>
+        <WorkflowStory />
+      </section>
+
       <div className="marquee" aria-label={`Works for ${WORK.join(', ')}`}>
         <div className="marquee-track" aria-hidden="true">
           {[...WORK, ...WORK].map((item, index) => (
@@ -35,19 +35,6 @@ export function Landing({ onStart }: { onStart: () => void }) {
           ))}
         </div>
       </div>
-
-      <section aria-labelledby="how-it-works" className="space-y-4">
-        <h2 id="how-it-works" className="page-title text-center">From messy message to agreed scope</h2>
-        <ol className="grid gap-4 md:grid-cols-3">
-          {STEPS.map(([title, body], index) => (
-            <motion.li key={title} {...rise(index * 0.1)} className="surface-panel feature-card p-5 space-y-2">
-              <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-brand)] font-semibold text-white">{index + 1}</span>
-              <h3 className="text-lg font-semibold">{title}</h3>
-              <p className="text-sm" style={{ color: 'var(--color-secondary)' }}>{body}</p>
-            </motion.li>
-          ))}
-        </ol>
-      </section>
 
       <section aria-labelledby="features" className="space-y-4">
         <h2 id="features" className="page-title text-center">What you get</h2>

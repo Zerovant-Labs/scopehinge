@@ -74,7 +74,7 @@ export function AnswerReview({ session, reply }: { session: Session; reply: Manu
   }
 
   return (
-    <article className="rounded-xl border p-4 space-y-3" style={border} data-testid="answer-review">
+    <article className="rounded-xl border p-3 space-y-2" style={border} data-testid="answer-review">
       <div className="flex flex-wrap justify-between gap-2 text-xs" style={muted}>
         <span>{reply.origin}</span>
         <span className="font-semibold">{state}</span>

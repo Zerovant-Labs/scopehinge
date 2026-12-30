@@ -229,7 +229,9 @@ export function SourcePanel({
           <p className="text-sm mb-4" style={{ color: 'var(--color-secondary)' }}>
             A request and a reservation are different promises.
           </p>
-          <BookingScene mode="compact" />
+          <div className="mx-auto max-w-[260px]">
+            <BookingScene mode="compact" />
+          </div>
         </div>
       )}
     </section>

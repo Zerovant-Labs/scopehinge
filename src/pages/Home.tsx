@@ -66,7 +66,10 @@ export function Home() {
           What needs to be clear <span className="hero-accent">before you quote?</span>
         </h1>
         <p className="text-[16px] md:text-[18px] leading-relaxed" style={{ color: 'var(--color-secondary)' }}>
-          Paste a client request to get an editable brief, a checklist and questions worth asking.
+          Paste a client request to get an editable brief, a checklist and questions worth asking.{' '}
+          <a href="#how-it-works" className="font-semibold underline whitespace-nowrap" style={{ color: 'var(--color-brand)' }}>
+            See how it works ↓
+          </a>
         </p>
         {state.session && (
           <div className="mt-3">

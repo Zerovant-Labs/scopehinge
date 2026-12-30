@@ -8,7 +8,6 @@ import { createQuestionRoom, guestLink, readQuestionRoom, revokeRoom } from '../
 import type { Session } from '../core/types.ts'
 import { useSession } from '../state/commands.ts'
 import { CopyButton } from './CopyButton.tsx'
-import { EmptyArt } from '../illustrations/EmptyArt.tsx'
 
 const muted = { color: 'var(--color-secondary)' }
 const border = { borderColor: 'var(--color-border)' }
@@ -127,7 +126,7 @@ export function ClientLink({ session, questions }: ClientLinkProps) {
   )
 
   return (
-    <section className="surface-panel p-6 space-y-4" aria-labelledby="client-link-title">
+    <section className="surface-panel p-5 space-y-3" aria-labelledby="client-link-title">
       <h2 id="client-link-title" className="text-lg font-semibold" style={{ fontFamily: 'var(--font-sans)' }}>
         Client link
       </h2>
@@ -137,7 +136,7 @@ export function ClientLink({ session, questions }: ClientLinkProps) {
         device.
       </p>
       {wording.length > 0 ? (
-        <ol className="list-decimal pl-5 text-sm space-y-1" aria-label="Exact questions that will be sent">
+        <ol className="list-decimal pl-5 text-sm space-y-1 max-h-32 overflow-y-auto" aria-label="Exact questions that will be sent">
           {questions.map((q) => (
             <li key={q.id} className="break-words">{q.text}</li>
           ))}
@@ -183,7 +182,6 @@ export function ClientLink({ session, questions }: ClientLinkProps) {
               {done ? 'Reply received.' : expired ? 'Expired.' : (notes[link.room] ?? 'Waiting for a reply.')} Expires{' '}
               {new Date(link.expiresAt).toLocaleString()}.
             </p>
-            {!done && !expired && <EmptyArt kind="replies" className="w-full max-w-[140px] h-auto" />}
             <div className="flex flex-wrap gap-2">
               <CopyButton text={url} label="Copy link" />
               {!done && !expired && (

@@ -204,10 +204,10 @@ function AgreementScreen() {
         ))}
       </div>
 
-      <div className="review-grid">
+      <div className="review-grid review-grid-even">
         <section className="surface-panel p-6 space-y-4">
           <h2 className="text-lg font-semibold" style={{ fontFamily: 'var(--font-sans)' }}>Proposed terms</h2>
-          <div className="space-y-2 text-sm break-words">
+          <div className="grid gap-3 sm:grid-cols-2 text-sm break-words">
             {(
               [
                 ['Reviewed deliverables', currentTerms.scope],

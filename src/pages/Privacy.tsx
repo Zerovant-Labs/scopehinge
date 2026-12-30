@@ -4,7 +4,7 @@ import { useScrollReveal } from '../fx/hooks.ts'
 export function Privacy() {
   const revealRef = useScrollReveal()
   return (
-    <div ref={revealRef} className="mx-auto max-w-3xl space-y-6">
+    <div ref={revealRef} className="mx-auto max-w-6xl space-y-6">
       <div>
         <h1 className="page-title mb-2" tabIndex={-1}>Privacy & limits</h1>
         <p className="text-[16px]" style={{ color: 'var(--color-secondary)' }}>
@@ -12,7 +12,7 @@ export function Privacy() {
         </p>
       </div>
 
-      <section className="surface-panel p-6 space-y-4 text-sm leading-relaxed">
+      <section className="surface-panel p-6 grid gap-x-10 gap-y-5 md:grid-cols-2 text-sm leading-relaxed">
         <div>
           <h2 className="text-lg font-semibold mb-1" style={{ fontFamily: 'var(--font-sans)' }}>
             Nothing is saved by default

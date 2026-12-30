@@ -42,10 +42,9 @@ export function Questions() {
         <CopyButton text={projection.selectedMessage} label="Copy message" variant="primary" />
       </div>
 
-      <AiAssist />
-
       <div className="review-grid">
-        <section className="surface-panel p-6 space-y-4">
+        <section className="surface-panel p-5 space-y-3">
+          <AiAssist />
           <div>
             <label htmlFor="question-greeting" className="block text-sm font-semibold mb-1">
               Greeting line
@@ -176,7 +175,22 @@ export function Questions() {
           )}
         </section>
 
-        <section className="surface-panel-active p-6 space-y-3 lg:sticky lg:top-[92px]">
+        <div className="space-y-4">
+        {session.manualReplies.length > 0 && (
+          <section className="surface-panel p-5 space-y-3" aria-labelledby="reply-inbox-title">
+            <h2 id="reply-inbox-title" className="text-lg font-semibold" style={{ fontFamily: 'var(--font-sans)' }}>
+              Replies ({session.manualReplies.length})
+            </h2>
+            <div className="grid gap-3 2xl:grid-cols-2 items-start">
+              {session.manualReplies.map((r) => (
+                <AnswerReview key={r.id} session={session} reply={r} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        <div className="grid gap-4 xl:grid-cols-2 items-start">
+        <section className="surface-panel-active p-5 space-y-3">
           <h2 className="text-lg font-semibold" style={{ fontFamily: 'var(--font-sans)' }}>
             Client-ready message preview
           </h2>
@@ -190,20 +204,10 @@ export function Questions() {
             {projection.selectedMessage}
           </pre>
         </section>
+        <ClientLink key={session.id} session={session} questions={projection.selectedQuestions} />
+        </div>
+        </div>
       </div>
-
-      <ClientLink key={session.id} session={session} questions={projection.selectedQuestions} />
-
-      {session.manualReplies.length > 0 && (
-        <section className="surface-panel p-6 space-y-3" aria-labelledby="reply-inbox-title">
-          <h2 id="reply-inbox-title" className="text-lg font-semibold" style={{ fontFamily: 'var(--font-sans)' }}>
-            Replies
-          </h2>
-          {session.manualReplies.map((r) => (
-            <AnswerReview key={r.id} session={session} reply={r} />
-          ))}
-        </section>
-      )}
     </div>
   )
 }

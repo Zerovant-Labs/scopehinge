@@ -27,6 +27,8 @@ Built for solo freelancers and developers. Solo project by Ayush Verma, team Zer
 
 ## How it works
 
+![Animated walkthrough on the home page](docs/screenshots/workflow.png)
+
 ```mermaid
 flowchart LR
     A[Paste request] --> B[Review findings]
