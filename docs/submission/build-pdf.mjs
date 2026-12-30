@@ -107,6 +107,7 @@ const pages = [
       ['Runtime AI', 'Optional Groq openai/gpt-oss-20b on a button press. Sends the request text, confirmed and excluded labels and open questions. A notice says so before the press. No key still gives the full review'],
       ['Human oversight', 'Nothing applies without preview; AI output stays a suggestion; comparison is advisory'],
       ['Privacy', 'Clients receive an allowlist of approved wording. Private notes, raw messages, full replies and link keys stay local'],
+      ['Security', 'Separate owner and guest tokens, per-IP rate limits, same-origin checks, strict 404 on unknown API routes. The AI key is a Worker secret and never reaches the browser'],
       ['Accessibility', 'Keyboard navigation, labelled controls, reduced motion, desktop and phone layouts. Screen readers not tested'],
       ['Libraries and assets', 'DM Sans, Fraunces and DM Mono via Fontsource; Lucide icons; original inline SVG art. No purchased UI template'],
       ['Data', 'Hand-written synthetic fixtures for tests. No dataset, scraping at runtime or model training'],
@@ -141,7 +142,7 @@ const pages = [
     ])}
     <p>Owner and guest were tested in separate browser contexts, including a check that a private marker never appears in guest traffic. All inputs are synthetic. No independent evaluator or user study took part, so I claim no accuracy or time saving.</p>
     <p><b>Not verified:</b> the tested commit on the public site, Firefox, Safari, physical devices, screen readers, a live AI call on this commit (one earlier call with synthetic text succeeded on 29 December), and Testnet transfers.</p>
-    ${card('My contribution', '<p>I am the sole participant. I chose the problem and product scope, wrote direction and priorities, reviewed builds and asked for changes, configured the Cloudflare and GitHub credentials, and I handle deployment and submission.</p>')}
+    ${card('My contribution', '<p>I am the sole participant. I chose the problem and product scope, wrote direction and priorities, reviewed builds and asked for changes, configured the Cloudflare and GitHub credentials, direct the release and submit the entry.</p>')}
     ${card('Assistance', '<p>ChatGPT helped with Round 1 research, planning and layout. Gemini helped with planning and interface mockups. OpenAI Codex and Anthropic Claude Code did substantial implementation, interface work, testing, documentation and this report. Claude Code ran the checks above.</p>')}`],
 
   ['Exactly three Round 3 improvements', `

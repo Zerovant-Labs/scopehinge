@@ -48,7 +48,7 @@ Delivered the planned local review, labels, quotes, exclusions, questions and co
 
 ## Contribution statement
 
-Ayush Verma is the sole participant and team leader of Zerovant-Labs: problem choice, scope, direction, build review, credentials, deployment and submission. ChatGPT and Gemini helped with planning and mockups. OpenAI Codex and Anthropic Claude Code did substantial implementation, testing and documentation.
+Ayush Verma is the sole participant and team leader of Zerovant-Labs: problem choice, scope, direction, build review, credentials, release direction and submission. ChatGPT and Gemini helped with planning and mockups. OpenAI Codex and Anthropic Claude Code did substantial implementation, testing and documentation.
 
 ## Three Round 3 improvements
 

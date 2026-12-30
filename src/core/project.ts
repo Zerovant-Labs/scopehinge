@@ -166,7 +166,7 @@ export function projectSession(session: Session): Projection {
   const title = session.title.trim() || 'Project review'
   const overview = latestSource
     ? builderTasks.length > 0
-      ? `Draft scope based on client request (${builderTasks.length} confirmed item${builderTasks.length === 1 ? '' : 's'}, ${openItems.length} open item${openItems.length === 1 ? '' : 's'}).`
+      ? `Draft scope based on client request (${builderTasks.length} confirmed builder task${builderTasks.length === 1 ? '' : 's'}, ${openItems.length} open item${openItems.length === 1 ? '' : 's'}).`
       : 'No confirmed build scope yet. Clarify what work is requested before quoting.'
     : 'No request loaded yet.'
 

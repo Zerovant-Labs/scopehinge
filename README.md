@@ -11,6 +11,8 @@ Paste a client request. Get an editable brief, a checklist and the questions wor
 ![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-FFAC78?logo=cloudflare&logoColor=white)
 ![Tests](https://img.shields.io/badge/tests-131_unit_%7C_56_browser-116648)
 
+**[Live application](https://scopehinge.av555v5.workers.dev/)** · **[Round 2 submission PDF](docs/ScopeHinge-Round2.pdf)** · **[Architecture](docs/architecture.md)** · **[Testing evidence](docs/testing.md)** · **[Round 3 roadmap](#round-3-plan-not-shipped)**
+
 [Screenshots](#screenshots) · [How it works](#how-it-works) · [Setup](#setup-and-run) · [Deploy](#deploy) · [Docs](docs/README.md)
 
 <img src="docs/submission/img/home.png" alt="ScopeHinge home page" width="900">

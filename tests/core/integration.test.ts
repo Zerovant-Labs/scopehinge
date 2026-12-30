@@ -1,3 +1,4 @@
+import { projectSession } from '../../src/core/project.ts'
 import { describe, expect, it } from 'vitest'
 import { changeBaseline, checkChange } from '../../src/core/changes.ts'
 import { draftTerms } from '../../src/core/snapshot.ts'
@@ -24,6 +25,10 @@ describe('snapshot integration', () => {
 
   it('keeps the budget condition', () => {
     expect(items.find((i) => i.kind === 'budget')?.text).toMatch(/up to ₹18,000.*if approved/i)
+  })
+
+  it('keeps the budget condition in the owner brief', () => {
+    expect(projectSession(approved).briefText).toMatch(/up to ₹18,000 if approved/i)
   })
 
   it('does not call filled acceptance criteria unconfirmed', () => {

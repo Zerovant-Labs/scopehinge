@@ -203,9 +203,10 @@ function clauseDrafts(source: Source, clause: Clause, q: ClauseQualifiers, deps:
   const amount = AMOUNT.exec(text)
   if (amount) {
     const value = amount[0].trim()
+    const stated = q.condition && !value.includes(q.condition) ? `${value} ${q.condition}` : value
     add({
       kind: 'constraint',
-      label: q.isConditional ? `Conditional budget ceiling (${value})` : `Budget note (${value})`,
+      label: q.isConditional ? `Conditional budget ceiling (${stated})` : `Budget note (${value})`,
       spans: [phrase(amount.index, amount[0].length)],
       owner: 'client',
       modality: q.isConditional ? 'conditional' : 'explicit',
