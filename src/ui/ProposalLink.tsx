@@ -15,6 +15,7 @@ import type { AgreementVersion } from '../core/types.ts'
 import { useSession } from '../state/commands.ts'
 import { selectVersionResponse } from '../state/selectors.ts'
 import { CopyButton } from './CopyButton.tsx'
+import { ProposalTerms } from './ProposalTerms.tsx'
 
 interface ProposalLinkProps {
   projectId: string
@@ -85,8 +86,9 @@ export function ProposalLink({ projectId, version, unresolved, blockers }: Propo
     setMessage('')
     try {
       setPreview(buildProposalPayload(version, unresolved))
-    } catch {
-      setMessage('This version cannot be shared. It needs a title, at least one deliverable and shorter fields.')
+    } catch (error) {
+      const issue = (error as { issues?: { path: PropertyKey[]; message: string }[] }).issues?.[0]
+      setMessage(`This version cannot be shared. ${issue ? `${issue.path.join('.')}: ${issue.message}.` : ''} Fix that and create a new version.`)
     }
   }
 
@@ -204,12 +206,16 @@ export function ProposalLink({ projectId, version, unresolved, blockers }: Propo
           <p className="text-xs font-semibold">
             Only this goes to the server. It is deleted after 72 hours or when you close the link.
           </p>
-          <pre
-            className="max-h-60 overflow-auto rounded-xl border p-3 font-technical text-[11px] whitespace-pre-wrap"
-            style={{ borderColor: 'var(--color-border)' }}
-          >
-            {JSON.stringify(preview, null, 2)}
-          </pre>
+          <div className="space-y-2 rounded-xl border p-3 text-xs break-words" style={{ borderColor: 'var(--color-border)' }}>
+            <p className="font-semibold">{preview.title}</p>
+            <ProposalTerms p={preview} />
+          </div>
+          <details className="text-xs">
+            <summary className="cursor-pointer">Technical data sent (JSON)</summary>
+            <pre className="max-h-60 overflow-auto rounded-xl border p-3 font-technical text-[11px] whitespace-pre-wrap" style={{ borderColor: 'var(--color-border)' }}>
+              {JSON.stringify(preview, null, 2)}
+            </pre>
+          </details>
           <label className="flex items-start gap-2 text-xs min-h-[44px]">
             <input type="checkbox" className="mt-0.5" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
             Save this project and its link key on this device

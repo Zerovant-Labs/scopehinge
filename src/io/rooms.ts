@@ -109,6 +109,7 @@ export function parseGuestFragment(hash: string): RoomAccess | null {
 
 export function buildProposalPayload(version: AgreementVersion, unresolved: string[]): ProposalPayload {
   const terms = version.terms
+  const of = (kind: string) => (terms.items ?? []).filter((i) => i.kind === kind).map((i) => i.text)
   return proposalPayloadSchema.parse({
     versionId: version.id,
     versionNumber: version.versionNumber,
@@ -124,6 +125,11 @@ export function buildProposalPayload(version: AgreementVersion, unresolved: stri
     proposedDeadline: terms.proposedDeadline,
     timezone: terms.timezone,
     cancellationTerms: terms.cancellationTerms,
-    unresolved,
+    unresolved: [...of('open'), ...unresolved],
+    constraints: of('constraint'),
+    targetDates: of('date'),
+    budget: of('budget'),
+    quantities: of('quantity'),
+    laterWork: of('later'),
   })
 }

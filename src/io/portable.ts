@@ -70,33 +70,30 @@ export function parseProjectEnvelope(raw: string): { ok: true; envelope: Project
   return evidenceError ? { ok: false, error: evidenceError } : { ok: true, envelope: check.data }
 }
 
-export function buildSharedAgreementPayload(session: Session, agreement: AgreementVersion) {
-  const { supportingExcerpts, basis: _basis, ...version } = agreement
-  void _basis
-  const excerpts = supportingExcerpts ?? session.points
-    .filter((point) => agreement.evidenceRefs.includes(point.id))
-    .map((point) => ({
-      id: point.id,
-      label: point.label,
-      exact: point.spans.map((span) => span.exact).join(' / '),
-    }))
+export function buildSharedAgreementPayload(agreement: AgreementVersion) {
   return {
     kind: 'scopehinge-shared-agreement' as const,
     schemaVersion: SCHEMA_VERSION,
     createdAt: new Date().toISOString(),
     data: {
       agreement: {
-        ...version,
-        status: agreement.status === 'acknowledged_manual' ? 'proposed' as const : agreement.status,
+        id: agreement.id,
+        versionNumber: agreement.versionNumber,
+        parentVersionId: agreement.parentVersionId,
+        status: 'proposed' as const,
+        createdAt: agreement.createdAt,
+        digest: agreement.digest,
+        terms: agreement.terms,
+        evidenceRefs: [],
         acknowledgedAt: null,
       },
-      supportingExcerpts: excerpts,
+      supportingExcerpts: [],
     },
   }
 }
 
-export function exportSharedAgreement(session: Session, agreement: AgreementVersion): void {
-  const payload = buildSharedAgreementPayload(session, agreement)
+export function exportSharedAgreement(agreement: AgreementVersion): void {
+  const payload = buildSharedAgreementPayload(agreement)
   downloadJson(`${slug(agreement.terms.title)}-v${agreement.versionNumber}.agreement.json`, JSON.stringify(payload, null, 2))
 }
 

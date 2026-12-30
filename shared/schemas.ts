@@ -171,8 +171,18 @@ export const dependencySchema = z
   })
   .strict()
 
+const snapshotItemSchema = z.strictObject({
+  id: z.string().min(1).max(120),
+  kind: z.enum(['deliverable', 'input', 'exclusion', 'constraint', 'date', 'budget', 'quantity', 'later', 'open']),
+  text: z.string().min(1).max(MAX_TEXT_CHARS),
+  quantity: z.string().max(80).nullable(),
+  unit: z.string().max(80).nullable(),
+  phase: z.string().max(60).nullable(),
+})
+
 export const agreementTermsSchema = z
   .object({
+    items: z.array(snapshotItemSchema).max(MAX_RECORDS).optional(),
     title: z.string().min(1).max(MAX_TEXT_CHARS),
     scope: z.array(z.string().min(1).max(MAX_TEXT_CHARS)).max(MAX_RECORDS),
     exclusions: z.array(z.string().min(1).max(MAX_TEXT_CHARS)).max(MAX_RECORDS),
@@ -254,6 +264,7 @@ const proposalResponseSchema = z.object({
 
 const draftsSchema = z.object({
   brief: z.object({ text: z.string().max(MAX_TEXT_CHARS * 8), baseText: z.string().max(MAX_TEXT_CHARS * 8) }).strict().optional(),
+  ack: z.object({ draft: z.string().max(MAX_TEXT_CHARS * 8), scope: z.string().max(MAX_TEXT_CHARS * 8) }).strict().optional(),
   agreement: z.record(z.string().max(120), agreementTermsSchema.partial()).optional(),
   delivery: z.record(z.string().max(120), z.object({
     previewUrl: z.string().max(MAX_TEXT_CHARS),

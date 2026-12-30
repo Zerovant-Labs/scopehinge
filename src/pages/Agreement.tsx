@@ -12,7 +12,8 @@ import {
 import { ImportButton } from '../ui/ImportButton.tsx'
 import { ProposalLink } from '../ui/ProposalLink.tsx'
 import { useSession } from '../state/commands.ts'
-import { scopeBasis, selectProjection, selectReadiness } from '../state/selectors.ts'
+import { briefNeedsReconcile, draftTerms } from '../core/snapshot.ts'
+import { COMMERCIAL_TERMS, selectProjection, selectReadiness, shareBlockers } from '../state/selectors.ts'
 
 const TEXT_FIELDS = [
   ['priceAmount', 'agr-price', 'Fee / amount (optional)'],
@@ -24,30 +25,25 @@ const TEXT_FIELDS = [
   ['cancellationTerms', 'agr-cancel', 'Cancellation terms'],
 ] as const
 
-const OPEN_LABELS = [
-  ['priceAmount', 'Fee'],
-  ['proposedDeadline', 'Proposed deadline'],
-  ['revisionAllowance', 'Revision allowance'],
-  ['reviewPeriod', 'Review period'],
-  ['cancellationTerms', 'Cancellation terms'],
-] as const
-
 function unresolvedFields(terms: AgreementTerms): string[] {
   return [
-    ...OPEN_LABELS.filter(([key]) => !terms[key].trim()).map(([, label]) => `${label}: To be confirmed`),
-    ...terms.dependencies.filter((d) => d.status === 'pending').map((d) => `Waiting on: ${d.label}`.slice(0, 2000)),
-  ].slice(0, 100)
+    ...COMMERCIAL_TERMS.filter(([key]) => !terms[key].trim()).map(([, label]) => `${label}: To be confirmed`),
+    ...terms.dependencies.filter((d) => d.status === 'pending').map((d) => `Waiting on: ${d.label}`),
+  ]
 }
 
 function changes(before: AgreementTerms, after: AgreementTerms): string[] {
+  const detail = (t: AgreementTerms) =>
+    (t.items ?? []).filter((i) => !['deliverable', 'exclusion', 'input'].includes(i.kind)).map((i) => i.text)
   const lists = (t: AgreementTerms) => ({
     Deliverable: t.scope,
     Exclusion: t.exclusions,
+    Detail: detail(t),
     Responsibility: t.dependencies.map((d) => `${d.label} (${d.status.replace('_', ' ')})`),
   })
   const old = lists(before)
   const next = lists(after)
-  const lines = (['Deliverable', 'Exclusion', 'Responsibility'] as const).flatMap((kind) => [
+  const lines = (['Deliverable', 'Exclusion', 'Detail', 'Responsibility'] as const).flatMap((kind) => [
     ...old[kind].filter((item) => !next[kind].includes(item)).map((item) => `${kind} removed: ${item}`),
     ...next[kind].filter((item) => !old[kind].includes(item)).map((item) => `${kind} added: ${item}`),
   ])
@@ -87,34 +83,15 @@ function AgreementScreen() {
   const latestVersion = session.agreementVersions[session.agreementVersions.length - 1]
   const draftKey = latestVersion?.id ?? 'first'
   const draft = session.drafts?.agreement?.[draftKey] ?? {}
-  const saved = { ...latestVersion?.terms, ...draft }
-  const currentTerms: AgreementTerms = {
-    title: session.title,
-    scope: projection.builderTasks.map((t) => t.text),
-    exclusions: projection.exclusions.map((e) => e.text),
-    dependencies: projection.clientInputs.map((input) => ({
-      id: input.id,
-      label: input.text,
-      owner: 'client',
-      status:
-        draft.dependencies?.find((d) => d.id === input.id)?.status ??
-        latestVersion?.terms.dependencies.find((d) => d.label === input.text)?.status ??
-        'pending',
-    })),
-    deliveryCriteria: saved.deliveryCriteria ?? '',
-    revisionAllowance: saved.revisionAllowance ?? '',
-    priceAmount: saved.priceAmount ?? '',
-    priceCurrency: saved.priceCurrency ?? '',
-    reviewPeriod: saved.reviewPeriod ?? '',
-    proposedDeadline: saved.proposedDeadline ?? '',
-    timezone: saved.timezone ?? '',
-    cancellationTerms: saved.cancellationTerms ?? '',
-    reviewer: '',
-    disputeTerms: '',
-    paymentMode: 'external',
-  }
-  const basis = scopeBasis(session)
-  const pending = latestVersion ? changes(latestVersion.terms, currentTerms) : []
+  const currentTerms = draftTerms(session)
+  const pending = latestVersion && session.points.length > 0 ? changes(latestVersion.terms, currentTerms) : []
+  const reconcile = session.points.length > 0 && briefNeedsReconcile(session)
+  const lines = (text: string) => text.split('\n').filter((line) => line.trim())
+  const mine = lines(session.drafts?.brief?.text ?? projection.briefText)
+  const reviewed = lines(projection.briefText)
+  const onlyMine = mine.filter((line) => !reviewed.includes(line))
+  const onlyReviewed = reviewed.filter((line) => !mine.includes(line))
+  const proposalsPending = projection.proposals.map((p) => p.text)
 
   function update(patch: Partial<AgreementTerms>) {
     dispatch({ type: 'SET_AGREEMENT_DRAFT', key: draftKey, terms: { ...draft, ...patch } })
@@ -132,8 +109,10 @@ function AgreementScreen() {
 
   async function createSnapshot() {
     if (!session) return
-    if (!agreementTermsSchema.safeParse(currentTerms).success) {
-      dispatch({ type: 'NOTIFY', message: 'Shorten the agreement terms or scope so the snapshot can be exported.', tone: 'warning' })
+    const parsed = agreementTermsSchema.safeParse(currentTerms)
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0]
+      dispatch({ type: 'NOTIFY', message: `No snapshot created. ${issue?.path.join('.')}: ${issue?.message}. Shorten or add that content.`, tone: 'warning' })
       return
     }
     const canonical = canonicalizeAgreementTerms(currentTerms)
@@ -170,10 +149,10 @@ function AgreementScreen() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {[
-          { label: 'Ready to quote', ok: readiness.readyToQuote, blockers: readiness.blockersQuote },
-          { label: 'Ready to start', ok: readiness.readyToStart, blockers: readiness.blockersStart },
+          { id: 'quote', label: 'Ready to quote', ok: readiness.readyToQuote, blockers: readiness.blockersQuote },
+          { id: 'start', label: 'Ready to start', ok: readiness.readyToStart, blockers: readiness.blockersStart },
         ].map((gate) => (
-          <section key={gate.label} className="surface-panel p-5 space-y-2">
+          <section key={gate.label} data-testid={`gate-${gate.id}`} className="surface-panel p-5 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-semibold" style={{ fontFamily: 'var(--font-sans)' }}>{gate.label}</h2>
               {gate.ok ? (
@@ -197,12 +176,63 @@ function AgreementScreen() {
               </ul>
             ) : (
               <p className="text-xs" style={{ color: 'var(--color-confirmed-ink)' }}>
-                No listed blockers remain for this step.
+                {gate.id !== 'start'
+                  ? 'No listed blockers remain for this step.'
+                  : readiness.openCommercial.length > 0
+                    ? 'Scope approved. Commercial terms below are still open; agree them before work starts.'
+                    : 'Ready to start now.'}
               </p>
             )}
           </section>
         ))}
       </div>
+
+      <dl className="surface-panel p-5 grid gap-3 md:grid-cols-3 text-xs">
+        <div data-testid="gate-approval">
+          <dt className="font-semibold text-sm">Scope approval</dt>
+          <dd>{readiness.approval}</dd>
+        </div>
+        <div data-testid="gate-dependencies">
+          <dt className="font-semibold text-sm">Dependencies</dt>
+          <dd>{readiness.pendingDependencies.length ? `Waiting on: ${readiness.pendingDependencies.join(', ')}` : 'None pending.'}</dd>
+        </div>
+        <div data-testid="gate-commercial">
+          <dt className="font-semibold text-sm">Commercial terms</dt>
+          <dd>{readiness.openCommercial.length ? `Open: ${readiness.openCommercial.join(', ')}. Type “Not applicable” or “Handled externally” if that is intended.` : 'All filled in.'}</dd>
+        </div>
+      </dl>
+
+      {reconcile && (
+        <section data-testid="reconcile" className="surface-panel p-5 space-y-2 text-sm break-words" role="alert">
+          <h2 className="text-base font-semibold">Your brief and the reviewed scope differ</h2>
+          <p className="text-xs">Agreements and client links use the reviewed scope only. Typed changes do not travel until you add them on Review.</p>
+          {onlyMine.length > 0 && (
+            <div>
+              <h3 className="text-xs font-semibold">Only in your edited brief (not shared)</h3>
+              <ul className="list-disc pl-5">{onlyMine.map((line, i) => <li key={i}>{line}</li>)}</ul>
+            </div>
+          )}
+          {onlyReviewed.length > 0 && (
+            <div>
+              <h3 className="text-xs font-semibold">In the reviewed scope instead</h3>
+              <ul className="list-disc pl-5">{onlyReviewed.map((line, i) => <li key={i}>{line}</li>)}</ul>
+            </div>
+          )}
+          {proposalsPending.length > 0 && (
+            <div>
+              <h3 className="text-xs font-semibold">Unverified corrections (not shared)</h3>
+              <ul className="list-disc pl-5">{proposalsPending.map((line, i) => <li key={i}>{line}</li>)}</ul>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Link to="/review" className="btn-secondary text-xs">Edit on Review</Link>
+            <Link to="/brief" className="btn-secondary text-xs">Back to brief</Link>
+            <button type="button" className="btn-primary text-xs" onClick={() => dispatch({ type: 'ACK_BRIEF_DRAFT' })}>
+              Use reviewed scope, keep my draft
+            </button>
+          </div>
+        </section>
+      )}
 
       <div className="review-grid review-grid-even">
         <section className="surface-panel p-6 space-y-4">
@@ -212,8 +242,8 @@ function AgreementScreen() {
               [
                 ['Reviewed deliverables', currentTerms.scope],
                 ['Exclusions', currentTerms.exclusions],
-                ['Constraints', projection.constraints.map((c) => c.text)],
-                ['Unresolved', unresolvedFields(currentTerms)],
+                ['Constraints, dates, budget, quantities, later work', currentTerms.items.filter((i) => ['constraint', 'date', 'budget', 'quantity', 'later'].includes(i.kind)).map((i) => i.text)],
+                ['Unresolved', [...currentTerms.items.filter((i) => i.kind === 'open').map((i) => i.text), ...unresolvedFields(currentTerms)]],
               ] as const
             ).map(([label, items]) => (
               <div key={label}>
@@ -250,10 +280,14 @@ function AgreementScreen() {
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <datalist id="agr-open-options">
+              <option value="Not applicable" />
+              <option value="Handled externally" />
+            </datalist>
             {TEXT_FIELDS.map(([key, id, label]) => (
               <div key={key}>
                 <label htmlFor={id} className="block text-xs font-semibold mb-1">{label}</label>
-                <input id={id} className="field-input text-sm" maxLength={300} value={currentTerms[key]} onChange={(e) => update({ [key]: e.target.value })} />
+                <input id={id} list="agr-open-options" className="field-input text-sm" maxLength={300} value={currentTerms[key]} onChange={(e) => update({ [key]: e.target.value })} />
               </div>
             ))}
           </div>
@@ -272,7 +306,7 @@ function AgreementScreen() {
             </div>
           )}
 
-          <button type="button" className="btn-primary" onClick={() => void createSnapshot()}>
+          <button type="button" className="btn-primary" disabled={reconcile} onClick={() => void createSnapshot()}>
             Create immutable snapshot
           </button>
         </section>
@@ -299,6 +333,11 @@ function AgreementScreen() {
                   <p className="text-xs" style={{ color: 'var(--color-secondary)' }}>
                     {v.terms.scope.length} scope item(s) · {v.terms.exclusions.length} exclusion(s)
                   </p>
+                  {shareBlockers(session, v).length > 0 && (
+                    <ul className="list-disc pl-4 text-xs" style={{ color: 'var(--color-unclear-ink)' }}>
+                      {shareBlockers(session, v).map((b) => <li key={b}>{b}</li>)}
+                    </ul>
+                  )}
                   {(() => {
                     const parent = session.agreementVersions.find((p) => p.id === v.parentVersionId)
                     const diff = parent ? changes(parent.terms, v.terms) : []
@@ -321,8 +360,9 @@ function AgreementScreen() {
                     <button
                       type="button"
                       className="btn-secondary text-xs"
+                      disabled={shareBlockers(session, v).length > 0}
                       onClick={() => {
-                        setPreviewExportJson(JSON.stringify(buildSharedAgreementPayload(session, v), null, 2))
+                        setPreviewExportJson(JSON.stringify(buildSharedAgreementPayload(v), null, 2))
                       }}
                     >
                       Preview share JSON
@@ -330,7 +370,8 @@ function AgreementScreen() {
                     <button
                       type="button"
                       className="btn-secondary text-xs"
-                      onClick={() => exportSharedAgreement(session, v)}
+                      disabled={shareBlockers(session, v).length > 0}
+                      onClick={() => exportSharedAgreement(v)}
                     >
                       Share agreement
                     </button>
@@ -340,9 +381,7 @@ function AgreementScreen() {
                     version={v}
                     unresolved={unresolvedFields(v.terms)}
                     blockers={[
-                      ...readiness.blockersQuote,
-                      ...(v.terms.deliveryCriteria.trim() ? [] : ['Add observable delivery criteria and create a new version.']),
-                      ...(v.basis !== undefined && v.basis !== basis ? ['Reviewed scope changed. Create a new version.'] : []),
+                      ...shareBlockers(session, v),
                       ...(index === session.agreementVersions.length - 1 ? [] : ['A newer version exists. Share that one.']),
                     ]}
                   />
@@ -357,7 +396,7 @@ function AgreementScreen() {
                 <p className="text-xs font-semibold">Allowlisted share preview (excludes private notes & raw session)</p>
                 <button type="button" className="text-xs underline cursor-pointer" onClick={() => setPreviewExportJson(null)}>Close</button>
               </div>
-              <pre className="max-h-60 overflow-auto rounded-xl border p-3 font-technical text-[11px]" style={{ borderColor: 'var(--color-border)', backgroundColor: '#FAF9FE' }}>
+              <pre data-testid="share-json" className="max-h-60 overflow-auto rounded-xl border p-3 font-technical text-[11px]" style={{ borderColor: 'var(--color-border)', backgroundColor: '#FAF9FE' }}>
                 {previewExportJson}
               </pre>
             </div>

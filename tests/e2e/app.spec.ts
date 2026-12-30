@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
-test('home renders cleanly, analyzes salon example, supports review edits, brief, questions and clarify', async ({ page }, testInfo) => {
+test('home renders cleanly, analyzes salon example, supports review edits, brief, questions and clarify', async ({ page, baseURL }, testInfo) => {
   const externalRequests: string[] = []
   const requestsWithBodies: string[] = []
   page.on('request', (req) => {
     const url = req.url()
-    if (!url.startsWith('http://127.0.0.1:4173') && !url.startsWith('data:') && !url.startsWith('blob:')) {
+    if (!url.startsWith(baseURL ?? '') && !url.startsWith('data:') && !url.startsWith('blob:')) {
       externalRequests.push(url)
     }
     if (req.postData() !== null) requestsWithBodies.push(url)
@@ -97,7 +97,7 @@ test('reduced motion renders cleanly across core flows without overflow', async 
 
 test('shared agreement round-trips to a fresh tab and invalid or cancelled imports preserve it', async ({ page, context }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Video exports' }).click()
+  await page.getByLabel('Client request').fill('Edit 3 clips. We need square and vertical exports for every clip. We will supply footage. No captions. First cut by 5 May.')
   await page.getByRole('button', { name: 'Review request' }).click()
   await page.getByRole('link', { name: /Brief/ }).click()
   await page.getByRole('link', { name: 'Prepare agreement' }).click()

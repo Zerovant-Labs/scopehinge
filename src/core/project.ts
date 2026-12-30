@@ -109,6 +109,17 @@ export function projectSession(session: Session): Projection {
       continue
     }
 
+    if (pt.subject === 'web.pages' && pt.status === 'confirmed') {
+      builderTasks.push({
+        id: pt.id,
+        text,
+        supportingIds: [pt.id],
+        checked: Boolean(session.checklistTicks[pt.id]),
+        kind: 'scope',
+      })
+      continue
+    }
+
     if (pt.kind === 'date' || pt.kind === 'constraint') {
       constraints.push({
         id: pt.id,

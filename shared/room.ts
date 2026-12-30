@@ -52,6 +52,11 @@ export const proposalPayloadSchema = z.strictObject({
   timezone: term,
   cancellationTerms: term,
   unresolved: items,
+  constraints: items.optional(),
+  targetDates: items.optional(),
+  budget: items.optional(),
+  quantities: items.optional(),
+  laterWork: items.optional(),
 })
 
 const access = { room: credential, token: credential }

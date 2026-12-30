@@ -1,5 +1,6 @@
 import { clauseCoverage, type ClauseCoverage } from '../core/coverage.ts'
 import { projectSession } from '../core/project.ts'
+import { briefNeedsReconcile, draftTerms, isLegacyVersion, isStaleVersion } from '../core/snapshot.ts'
 import type { AgreementVersion, Decision, Point, Projection, ProposalResponse, Session } from '../core/types.ts'
 
 export function selectCurrentSource(session: Session | null) {
@@ -58,15 +59,6 @@ export function selectBrief(session: Session): { text: string; isManual: boolean
   return { text: draft.text, isManual: true, stale: draft.baseText !== generated }
 }
 
-export function scopeBasis(session: Session): string {
-  const p = projectSession(session)
-  return JSON.stringify(
-    [p.builderTasks, p.clientInputs, p.exclusions, p.constraints, p.calculations].map((lines) =>
-      lines.map((line) => line.text),
-    ),
-  )
-}
-
 export function selectCoverage(session: Session): ClauseCoverage[] {
   const source = selectCurrentSource(session)
   if (!source) return []
@@ -75,7 +67,11 @@ export function selectCoverage(session: Session): ClauseCoverage[] {
 }
 
 export function selectVersionChecks(version: AgreementVersion): { id: string; text: string }[] {
-  return version.terms.scope.map((text, i) => ({ id: `${version.id}:scope:${i}`, text }))
+  const constraints = (version.terms.items ?? []).filter((i) => i.kind === 'constraint')
+  return [
+    ...version.terms.scope.map((text, i) => ({ id: `${version.id}:scope:${i}`, text })),
+    ...constraints.map((item, i) => ({ id: `${version.id}:constraint:${i}`, text: item.text })),
+  ]
 }
 
 export function selectVersionResponse(session: Session, versionId: string): ProposalResponse | null {
@@ -87,6 +83,31 @@ export function selectProjection(session: Session | null): Projection | null {
   return projectSession(session)
 }
 
+export const COMMERCIAL_TERMS = [
+  ['priceAmount', 'Fee'],
+  ['proposedDeadline', 'Proposed deadline'],
+  ['revisionAllowance', 'Revision allowance'],
+  ['reviewPeriod', 'Review period'],
+  ['cancellationTerms', 'Cancellation terms'],
+] as const
+
+function quoteBlockers(session: Session): string[] {
+  const blockers = session.decisions.filter((d) => d.applicable && d.priorityTier <= 2).map((d) => d.prompt)
+  if (projectSession(session).builderTasks.length === 0) blockers.push('No confirmed deliverable yet.')
+  return blockers
+}
+
+export function shareBlockers(session: Session, version: AgreementVersion): string[] {
+  const hasReview = session.points.length > 0
+  return [
+    ...(isLegacyVersion(version) ? ['This version predates full snapshots and needs review. Create a new version.'] : []),
+    ...(hasReview ? quoteBlockers(session) : []),
+    ...(version.terms.deliveryCriteria.trim() ? [] : ['Add observable delivery criteria and create a new version.']),
+    ...(isStaleVersion(session, version) ? ['Scope or terms changed after this version. Create a new version.'] : []),
+    ...(hasReview && briefNeedsReconcile(session) ? ['Reconcile your edited brief with the reviewed scope.'] : []),
+  ]
+}
+
 export function selectReadiness(session: Session | null) {
   if (!session) {
     return {
@@ -96,47 +117,48 @@ export function selectReadiness(session: Session | null) {
       blockersQuote: ['No project request loaded.'],
       blockersStart: ['No project request loaded.'],
       blockersFund: ['No agreement snapshot created.'],
+      approval: 'No version yet.',
+      pendingDependencies: [] as string[],
+      openCommercial: [] as string[],
     }
   }
-  const blockersQuote = session.decisions
-    .filter((d) => d.applicable && d.priorityTier <= 2)
-    .map((d) => d.prompt)
-  if (projectSession(session).builderTasks.length === 0) {
-    blockersQuote.push('No confirmed deliverable yet.')
-  }
-  const latestVersion = session.agreementVersions[session.agreementVersions.length - 1]
-  const blockersStart = [...blockersQuote]
-  if (!latestVersion) {
-    blockersStart.push('Create an agreement snapshot with deliverables and acceptance criteria.')
-  } else {
-    if (!latestVersion.terms.deliveryCriteria.trim()) {
-      blockersStart.push('Add an observable delivery criterion.')
-    }
-    const pendingDeps = latestVersion.terms.dependencies.filter((d) => d.status === 'pending')
-    if (pendingDeps.length > 0) {
-      blockersStart.push(`Pending dependencies: ${pendingDeps.map((d) => d.label).join(', ')}`)
-    }
-    if (latestVersion.basis !== undefined && latestVersion.basis !== scopeBasis(session)) {
-      blockersStart.push('Reviewed scope changed after the latest version. Create a new version.')
-    }
-    if (selectVersionResponse(session, latestVersion.id)?.decision !== 'agrees') {
-      blockersStart.push(`No client agreement received for version ${latestVersion.versionNumber}.`)
-    }
+  const blockersQuote = quoteBlockers(session)
+  const terms = draftTerms(session)
+  const latest = session.agreementVersions[session.agreementVersions.length - 1]
+  const response = latest ? selectVersionResponse(session, latest.id) : null
+  const stale = latest ? isLegacyVersion(latest) || isStaleVersion(session, latest) : false
+  const pendingDependencies = terms.dependencies.filter((d) => d.status === 'pending').map((d) => d.label)
+  const openCommercial = COMMERCIAL_TERMS.filter(([key]) => !terms[key].trim()).map(([, label]) => label)
+
+  let approval = 'No version yet.'
+  if (latest) {
+    const n = latest.versionNumber
+    if (stale) approval = `Version ${n} is out of date. Create a new version and get it approved.`
+    else if (response?.decision === 'agrees') approval = `Version ${n} approved by link holder (identity not verified).`
+    else if (response) approval = `Version ${n}: changes requested.`
+    else approval = `Version ${n}: no client response yet.`
   }
 
+  const blockersStart = [...blockersQuote]
+  if (!latest) {
+    blockersStart.push('Create an agreement snapshot with deliverables and acceptance criteria.')
+  } else {
+    if (!latest.terms.deliveryCriteria.trim()) blockersStart.push('Add an observable delivery criterion.')
+    if (stale) blockersStart.push('Reviewed scope changed, or terms were edited, after the latest version. Create a new version.')
+    if (response?.decision !== 'agrees') {
+      blockersStart.push(`No client agreement received for version ${latest.versionNumber}.`)
+    }
+  }
+  if (pendingDependencies.length > 0) blockersStart.push(`Pending dependencies: ${pendingDependencies.join(', ')}`)
+  if (briefNeedsReconcile(session)) blockersStart.push('Reconcile your edited brief with the reviewed scope.')
+
   const blockersFund = ['Live Testnet funding is disabled in this release.', ...blockersStart]
-  if (!latestVersion || latestVersion.terms.paymentMode !== 'testnet_usdc') {
+  if (!latest || latest.terms.paymentMode !== 'testnet_usdc') {
     blockersFund.push('Select Stellar Testnet USDC terms before funding.')
   }
-  if (!latestVersion?.terms.priceAmount.trim()) {
-    blockersFund.push('Specify exact test USDC amount.')
-  }
-  if (!latestVersion?.terms.reviewer.trim()) {
-    blockersFund.push('Specify the disclosed test resolver.')
-  }
-  if (!latestVersion?.terms.reviewPeriod.trim()) {
-    blockersFund.push('Specify the review period.')
-  }
+  if (!latest?.terms.priceAmount.trim()) blockersFund.push('Specify exact test USDC amount.')
+  if (!latest?.terms.reviewer.trim()) blockersFund.push('Specify the disclosed test resolver.')
+  if (!latest?.terms.reviewPeriod.trim()) blockersFund.push('Specify the review period.')
 
   return {
     readyToQuote: blockersQuote.length === 0,
@@ -145,5 +167,8 @@ export function selectReadiness(session: Session | null) {
     blockersQuote,
     blockersStart,
     blockersFund,
+    approval,
+    pendingDependencies,
+    openCommercial,
   }
 }

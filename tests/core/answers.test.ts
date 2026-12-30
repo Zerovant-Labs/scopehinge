@@ -1,3 +1,4 @@
+import { draftTerms } from '../../src/core/snapshot.ts'
 import { describe, expect, it } from 'vitest'
 import { applyAnswer, previewAnswer, type AnswerRequest } from '../../src/core/answers.ts'
 import { projectSession } from '../../src/core/project.ts'
@@ -102,7 +103,7 @@ describe('R16 apply once and reopen', () => {
     const full = reply(asked.state, asked.decision.id, names)
     const before = must(full.state.session)
     const applied = apply(full.state, { replyId: full.replyId })
-    expect(projectSession(must(applied.session)).constraints.map((l) => l.text)).toContain('Pages: Services, Gallery, FAQ, Pricing')
+    expect(projectSession(must(applied.session)).builderTasks.map((l) => l.text)).toContain('Pages: Services, Gallery, FAQ, Pricing')
     expect(apply(applied, { replyId: full.replyId }).session).toBe(applied.session)
 
     const reopened = run(applied, { type: 'REOPEN_ANSWER', applicationId: must(must(must(applied.session).applications)[0]).id })
@@ -151,14 +152,9 @@ describe('R17 contradicting an exclusion', () => {
   })
 })
 
-const terms = {
-  title: 'Site', scope: ['Website'], exclusions: [], dependencies: [], deliveryCriteria: 'Loads on mobile',
-  revisionAllowance: '', priceAmount: '', priceCurrency: '', reviewPeriod: '', proposedDeadline: '', timezone: '',
-  cancellationTerms: '', reviewer: '', disputeTerms: '', paymentMode: 'external' as const,
-}
 
 function snapshot(state: AppState): AppState {
-  return run(state, { type: 'SNAPSHOT', sessionId: must(state.session).id, terms, digest: null })
+  return run(state, { type: 'SNAPSHOT', sessionId: must(state.session).id, terms: { ...draftTerms(must(state.session)), deliveryCriteria: 'Home page loads.' }, digest: null })
 }
 
 describe('R19 delivery and R21 proposal versions', () => {

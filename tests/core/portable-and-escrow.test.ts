@@ -35,8 +35,7 @@ describe('Portability & URL validation', () => {
   })
 
   it('strips manual acknowledgment flags when importing shared agreements', () => {
-    const session = createSessionFromResult(analyzeRequest('Edit 3 clips.', 'pasted', 1))
-    const shared = buildSharedAgreementPayload(session, {
+    const shared = buildSharedAgreementPayload({
       id: 'agr_1',
       versionNumber: 1,
       parentVersionId: null,

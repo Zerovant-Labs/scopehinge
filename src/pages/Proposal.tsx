@@ -4,6 +4,7 @@ import { MAX_REASON_CHARS } from '../../shared/room.ts'
 import type { ProposalView } from '../../shared/room.ts'
 import { parseGuestFragment, readProposalRoom, respondToProposal } from '../io/rooms.ts'
 import type { RoomAccess } from '../io/rooms.ts'
+import { ProposalTerms } from '../ui/ProposalTerms.tsx'
 import { burst } from '../fx/burst.ts'
 import { ReplyScene } from '../illustrations/ReplyScene.tsx'
 
@@ -84,20 +85,6 @@ function ProposalForm({ access }: { access: RoomAccess | null }) {
   }
 
   const p = view.proposal
-  const terms = [
-    ['Acceptance', p.deliveryCriteria],
-    ['Revision allowance', p.revisionAllowance],
-    ['Fee', [p.priceAmount, p.priceAmount && p.priceCurrency].filter(Boolean).join(' ')],
-    ['Proposed deadline', [p.proposedDeadline, p.proposedDeadline && p.timezone].filter(Boolean).join(' ')],
-    ['Review period', p.reviewPeriod],
-    ['Cancellation', p.cancellationTerms],
-  ] as const
-  const lists = [
-    ['Deliverables', p.scope],
-    ['Excluded', p.exclusions],
-    ['Responsibilities', p.dependencies.map((d) => `${d.owner}: ${d.label} (${d.status.replace('_', ' ')})`)],
-    ['Still to be confirmed', p.unresolved],
-  ] as const
   const done = receipt || (view.submitted ? 'A response has been received.' : '')
 
   return (
@@ -108,27 +95,7 @@ function ProposalForm({ access }: { access: RoomAccess | null }) {
         informal: not a signature and not a payment.
       </p>
       <section className="surface-panel p-5 space-y-3 text-sm break-words">
-        {lists.map(
-          ([label, items]) =>
-            items.length > 0 && (
-              <div key={label}>
-                <h2 className="font-semibold">{label}</h2>
-                <ul className="list-disc pl-5">
-                  {items.map((item, i) => (
-                    <li key={i}>{item}</li>
-                  ))}
-                </ul>
-              </div>
-            ),
-        )}
-        <dl className="space-y-1">
-          {terms.map(([label, value]) => (
-            <div key={label}>
-              <dt className="inline font-semibold">{label}: </dt>
-              <dd className="inline">{value || 'To be confirmed'}</dd>
-            </div>
-          ))}
-        </dl>
+        <ProposalTerms p={p} />
       </section>
 
       {done ? (

@@ -16,7 +16,7 @@ import type {
 } from '../core/types.ts'
 import { projectSession } from '../core/project.ts'
 import { analyzeRequest, createDefaultDeps, createSessionFromResult, verifyEditProposal } from '../core/verify.ts'
-import { selectCurrentSource, selectVersionChecks, scopeBasis } from './selectors.ts'
+import { selectCurrentSource, selectVersionChecks } from './selectors.ts'
 import { applyAnswer, reopenAnswer, type AnswerRequest } from '../core/answers.ts'
 import { pointFromSelection } from '../core/evidence.ts'
 import { validateSafeExternalUrl } from '../io/portable.ts'
@@ -85,6 +85,7 @@ export type AppAction =
   | { type: 'UNMARK_BACKGROUND'; start: number }
   | { type: 'SET_BRIEF_DRAFT'; text: string }
   | { type: 'RESET_BRIEF_DRAFT' }
+  | { type: 'ACK_BRIEF_DRAFT' }
   | { type: 'SET_AGREEMENT_DRAFT'; key: string; terms: Partial<AgreementTerms> }
   | { type: 'SET_DELIVERY_DRAFT'; versionId: string; draft: DeliveryDraft }
   | { type: 'SET_REPLY_DRAFT'; decisionId: string; text: string }
@@ -575,6 +576,12 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       return withDrafts(state, (d) => ({ ...d, brief: { text: action.text, baseText } }))
     }
 
+    case 'ACK_BRIEF_DRAFT': {
+      if (!state.session) return state
+      const scope = projectSession(state.session).briefText
+      return withDrafts(state, (d) => ({ ...d, ack: { draft: d.brief?.text ?? '', scope } }))
+    }
+
     case 'RESET_BRIEF_DRAFT':
       return withDrafts(state, (d) => ({ ...d, brief: undefined }))
 
@@ -626,7 +633,6 @@ export function appReducer(state: AppState, action: AppAction): AppState {
         versionNumber: (latest?.versionNumber ?? 0) + 1,
         parentVersionId: latest?.id ?? null,
         status: 'proposed',
-        basis: scopeBasis(state.session),
         createdAt: deps.now(),
         digest: action.digest,
         terms: structuredClone(action.terms),

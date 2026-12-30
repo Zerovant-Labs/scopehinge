@@ -137,6 +137,7 @@ export interface DeliveryDraft {
 
 export interface Drafts {
   brief?: { text: string; baseText: string }
+  ack?: { draft: string; scope: string }
   agreement?: Record<string, Partial<AgreementTerms>>
   delivery?: Record<string, DeliveryDraft>
   replies?: Record<string, string>
@@ -149,7 +150,17 @@ export interface DependencyItem {
   status: 'pending' | 'received' | 'not_applicable'
 }
 
+export interface SnapshotItem {
+  id: string
+  kind: 'deliverable' | 'input' | 'exclusion' | 'constraint' | 'date' | 'budget' | 'quantity' | 'later' | 'open'
+  text: string
+  quantity: string | null
+  unit: string | null
+  phase: string | null
+}
+
 export interface AgreementTerms {
+  items?: SnapshotItem[]
   title: string
   scope: string[]
   exclusions: string[]
