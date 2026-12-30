@@ -6,10 +6,10 @@
 |---|---|
 | Participant | Ayush Verma · Zerovant-Labs · Solo |
 | Source | [Zerovant-Labs/scopehinge](https://github.com/Zerovant-Labs/scopehinge), private, branch `feat/judge-ready` |
-| Live website | _TODO: add live URL_ |
+| Live website | <https://scopehinge.av555v5.workers.dev> |
 | Local app | `npm run dev` |
 | Submission deck | [Round 2 draft](ScopeHinge-Round2-Draft.pdf), rebuilt 30 December 2026. Stays a draft until public links are verified |
-| Public app, source and PDF | Not verified. Automatic deployment needs the one-time setup below |
+| Public app, source and PDF | App verified on 30 December 2026. Signed-out access to source and PDF is not: the repository is private |
 
 ## Automatic deployment
 

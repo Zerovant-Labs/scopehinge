@@ -14,6 +14,10 @@ Verified on 30 December 2026 from a clean clone using macOS arm64, Node 24.24.0 
 | Deploy dry run | `npx wrangler deploy --dry-run` | Passed. Nothing deployed |
 | Rust contract | `cargo test` in `contracts/escrow` | 4 passed |
 
+## Live site (30 December 2026)
+
+Against <https://scopehinge.av555v5.workers.dev> with sample data: `/`, `/review`, `/brief` and `/privacy` returned 200, unknown `/api` paths returned JSON 404 (one Cloudflare 1042 in the first seconds after deploy), and one Chromium run completed review, AI suggestions, client link, phone-sized answer and brief with no page errors. The AI cooldown was active afterwards.
+
 ## Partial coverage
 
 - Privacy sentinels are asserted on the proposal allowlist, not swept across copy, print and network together.

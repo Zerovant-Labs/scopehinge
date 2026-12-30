@@ -21,7 +21,7 @@ Built for solo freelancers and developers. Solo project by Ayush Verma, team Zer
 
 | Link | URL |
 |---|---|
-| Live website | _TODO: add live URL_ |
+| Live website | <https://scopehinge.av555v5.workers.dev> |
 | Demo video | _TODO: add video link_ |
 | Presentation | _TODO: add deck link_ |
 
@@ -154,7 +154,7 @@ Work stays in the browser tab unless you save it, create a client link or reques
 - AI suggestions are unverified.
 - Client links expire after 72 hours. Anyone holding a link can use it; identity is not verified.
 - No accounts, multi-stakeholder review or payments.
-- No deployment is verified yet. Firefox, Safari and real devices are untested.
+- Firefox, Safari and real devices are untested.
 
 ## More
 
