@@ -69,7 +69,7 @@ export function Brief() {
             <Download className="h-4 w-4" aria-hidden="true" />
             <span>Save private review</span>
           </button>
-          <button type="button" onClick={triggerPrint} className="btn-secondary">
+          <button type="button" onClick={triggerPrint} disabled={brief.stale} className="btn-secondary">
             <Printer className="h-4 w-4" aria-hidden="true" />
             <span>Print / Save PDF</span>
           </button>
@@ -105,6 +105,7 @@ export function Brief() {
             <button
               type="button"
               className="btn-secondary"
+              disabled={brief.stale}
               onClick={() => {
                 const url = URL.createObjectURL(new Blob([brief?.text ?? ''], { type: 'text/markdown' }))
                 const link = document.createElement('a')
@@ -193,8 +194,9 @@ export function Brief() {
 
       {brief.isManual ? (
         <article className="print-only space-y-4">
-          {brief.stale && <p>Draft written before the latest scope changes. Confirm before sending.</p>}
-          <pre className="whitespace-pre-wrap font-sans">{brief.text}</pre>
+          {brief.stale
+            ? <p>The reviewed scope changed after this draft. Choose a version on the Brief page before printing.</p>
+            : <pre className="whitespace-pre-wrap font-sans">{brief.text}</pre>}
         </article>
       ) : (
       <article className="print-only space-y-4">
