@@ -2,18 +2,9 @@ import { lazy, Suspense, useEffect, useReducer, type ReactNode } from 'react'
 import { BrowserRouter, Link, Outlet, Route, Routes } from 'react-router'
 import { MotionConfig } from 'motion/react'
 import { Brief } from './pages/Brief.tsx'
-import { Changes } from './pages/Changes.tsx'
-import { Clarify } from './pages/Clarify.tsx'
-import { Create } from './pages/Create.tsx'
-import { Demo } from './pages/Demo.tsx'
-import { Delivery } from './pages/Delivery.tsx'
 import { Home } from './pages/Home.tsx'
-import { Privacy } from './pages/Privacy.tsx'
 import { Questions } from './pages/Questions.tsx'
 import { Review } from './pages/Review.tsx'
-import { Respond } from './pages/Respond.tsx'
-import { Proposal } from './pages/Proposal.tsx'
-import { Agreement } from './pages/Agreement.tsx'
 import { isClean } from './io/projects.ts'
 import { SessionContext } from './state/commands.ts'
 import { appReducer, initialAppState } from './state/reducer.ts'
@@ -23,15 +14,28 @@ import { PageTransition } from './fx/PageTransition.tsx'
 import { ParticleField } from './fx/ParticleField.tsx'
 import { EmptyArt } from './illustrations/EmptyArt.tsx'
 
+const Changes = lazy(() => import('./pages/Changes.tsx').then((m) => ({ default: m.Changes })))
+const Clarify = lazy(() => import('./pages/Clarify.tsx').then((m) => ({ default: m.Clarify })))
+const Create = lazy(() => import('./pages/Create.tsx').then((m) => ({ default: m.Create })))
+const Demo = lazy(() => import('./pages/Demo.tsx').then((m) => ({ default: m.Demo })))
+const Delivery = lazy(() => import('./pages/Delivery.tsx').then((m) => ({ default: m.Delivery })))
+const Privacy = lazy(() => import('./pages/Privacy.tsx').then((m) => ({ default: m.Privacy })))
+const Respond = lazy(() => import('./pages/Respond.tsx').then((m) => ({ default: m.Respond })))
+const Proposal = lazy(() => import('./pages/Proposal.tsx').then((m) => ({ default: m.Proposal })))
+const Agreement = lazy(() => import('./pages/Agreement.tsx').then((m) => ({ default: m.Agreement })))
 const LazyEscrow = lazy(() =>
   import('./pages/Escrow.tsx').then((m) => ({ default: m.Escrow })),
 )
+
+function Loading() {
+  return <p role="status" className="py-12 text-center text-sm">Loading…</p>
+}
 
 function Guest({ children }: { children: ReactNode }) {
   return (
     <div className="relative isolate min-h-screen">
       <ParticleField density={0.6} />
-      <main className="mx-auto max-w-xl px-4 py-10">{children}</main>
+      <main className="mx-auto max-w-xl px-4 py-10"><Suspense fallback={<Loading />}>{children}</Suspense></main>
     </div>
   )
 }
@@ -76,7 +80,7 @@ export function App() {
           <Routes>
             <Route path="/respond" element={<Guest><Respond /></Guest>} />
             <Route path="/proposal" element={<Guest><Proposal /></Guest>} />
-            <Route element={<Shell><SaveStatus /><PageTransition><Outlet /></PageTransition></Shell>}>
+            <Route element={<Shell><SaveStatus /><PageTransition><Suspense fallback={<Loading />}><Outlet /></Suspense></PageTransition></Shell>}>
               <Route path="/" element={<Home />} />
               <Route path="/create" element={<Create />} />
               <Route path="/review" element={<Review />} />
@@ -88,9 +92,7 @@ export function App() {
               <Route
                 path="/escrow"
                 element={
-                  <Suspense fallback={<p className="py-12 text-center text-sm">Loading testnet view…</p>}>
-                    <LazyEscrow />
-                  </Suspense>
+                  <LazyEscrow />
                 }
               />
               <Route path="/changes" element={<Changes />} />
