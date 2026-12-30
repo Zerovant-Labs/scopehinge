@@ -1,6 +1,21 @@
+<div align="center">
+
 # ScopeHinge
 
-**What needs to be clear before you quote?** Paste a client request and get an editable brief, a checklist and the questions worth asking, each finding linked to the client's exact words.
+### What needs to be clear before you quote?
+
+Paste a client request. Get an editable brief, a checklist and the questions worth asking,<br>each finding linked to the client's exact words.
+
+![React 19](https://img.shields.io/badge/React-19-5B35C8?logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-5B35C8?logo=typescript&logoColor=white)
+![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-FFAC78?logo=cloudflare&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-89_unit_%7C_36_browser-116648)
+
+[Screenshots](#screenshots) · [How it works](#how-it-works) · [Setup](#setup-and-run) · [Deploy](#deploy) · [Docs](docs/README.md)
+
+<img src="docs/screenshots/home.png" alt="ScopeHinge home page" width="900">
+
+</div>
 
 Built for solo freelancers and developers. Solo project by Ayush Verma, team Zerovant-Labs.
 
@@ -10,15 +25,25 @@ Built for solo freelancers and developers. Solo project by Ayush Verma, team Zer
 | Demo video | _TODO: add video link_ |
 | Presentation | _TODO: add deck link_ |
 
-![Home page](docs/screenshots/home.png)
+## How it works
 
-## What it does
+```mermaid
+flowchart LR
+    A[Paste request] --> B[Review findings]
+    B --> C[Ask the client by link]
+    C --> D[Preview and apply answers]
+    D --> E[Freeze a proposal]
+    E --> F[Record delivery]
+    F --> G[Check later requests]
+```
 
-1. **Review.** Sorts the request into confirmed, unclear, missing and excluded, with the source quote for each.
-2. **Ask.** Drafts client questions. Send them as a private link; the client answers without an account.
-3. **Apply.** Preview what each answer changes before accepting it.
-4. **Agree and deliver.** Freeze a proposal version, collect the client's response and record delivery.
-5. **Check later requests.** See whether a new message is covered, was excluded or is new work.
+| Step | You get |
+|---|---|
+| **Review** | Confirmed, unclear, missing and excluded items, each with its source quote |
+| **Ask** | Editable client questions, sent as a private link. No client account |
+| **Apply** | A preview of what each answer changes before you accept it |
+| **Agree and deliver** | A frozen proposal version, the client's response and delivery records |
+| **Check a change** | Whether a new message is covered, was excluded or is new work |
 
 AI suggestions (Groq) are an optional button. The review itself is rule-based and runs in the browser.
 

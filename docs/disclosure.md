@@ -1,5 +1,7 @@
 # ScopeHinge Disclosures
 
+[Docs index](README.md)
+
 ## Participant & authorship
 
 - **Sole participant**: Ayush Verma (`Zerovant-Labs`).

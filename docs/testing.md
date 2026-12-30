@@ -1,6 +1,8 @@
 # ScopeHinge testing record
 
-Verified on 29 December 2026 using macOS arm64, Node 24.24.0 and Chromium, on branch `feat/judge-ready`. All inputs are synthetic.
+[Docs index](README.md)
+
+Verified on 30 December 2026 from a clean clone using macOS arm64, Node 24.24.0 and Chromium, on branch `feat/judge-ready`. All inputs are synthetic.
 
 | Gate | Command | Result |
 |---|---|---|
@@ -10,7 +12,7 @@ Verified on 29 December 2026 using macOS arm64, Node 24.24.0 and Chromium, on br
 | Production bundle | `npm run build` | Passed. Main chunk 779 kB (248 kB gzip), over Vite's 500 kB warning |
 | Browser end to end | `npm run test:e2e -- --workers=2` | 36 passed, desktop and mobile-emulated Chromium, against a local `wrangler dev` |
 | Deploy dry run | `npx wrangler deploy --dry-run` | Passed. Nothing deployed |
-| Rust contract | unchanged in this round | Last run 28 December 2026: 4 tests passed |
+| Rust contract | `cargo test` in `contracts/escrow` | 4 passed |
 
 ## Partial coverage
 

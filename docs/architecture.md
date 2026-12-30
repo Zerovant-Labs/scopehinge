@@ -1,5 +1,27 @@
 # ScopeHinge Architecture
 
+[Docs index](README.md)
+
+## Data flow
+
+```mermaid
+flowchart LR
+    subgraph Browser
+        UI[React pages] --> Store[Session reducer]
+        Store --> Core[Review engine]
+        Core --> Store
+        Store --> Local[(Saved projects)]
+    end
+    subgraph Worker[Cloudflare Worker]
+        API["/api routes"] --> Rooms[(QuestionRoom)]
+    end
+    UI -->|client links, AI request| API
+    Client[Client browser] -->|answer or response| API
+    API -->|on button press| Groq[Groq API]
+```
+
+The review engine has no network access. Text leaves the browser only for client links, proposals and AI requests.
+
 ## Module boundaries
 
 - `src/core/`: Pure deterministic TypeScript engine with zero DOM, React, network, or wallet dependencies.

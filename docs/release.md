@@ -1,12 +1,14 @@
 # ScopeHinge Round 2 release
 
+[Docs index](README.md)
+
 | Item | Status |
 |---|---|
 | Participant | Ayush Verma · Zerovant-Labs · Solo |
 | Source | [Zerovant-Labs/scopehinge](https://github.com/Zerovant-Labs/scopehinge), private, branch `feat/judge-ready` |
 | Live website | _TODO: add live URL_ |
 | Local app | `npm run dev` |
-| Submission deck | [Round 2 draft](ScopeHinge-Round2-Draft.pdf). Historical: it shows the earlier build |
+| Submission deck | [Round 2 draft](ScopeHinge-Round2-Draft.pdf), rebuilt 30 December 2026. Stays a draft until public links are verified |
 | Public app, source and PDF | Not verified. Deployment is manual and left to the owner |
 
 ## Manual release checklist
