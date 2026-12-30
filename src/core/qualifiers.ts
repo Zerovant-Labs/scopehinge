@@ -21,7 +21,7 @@ export interface VagueMatch {
 
 const EXCLUSION_PATTERN = /\b(?:no|never|no need|without|exclude|excluding|except|do not|don't|should not|shouldn't|not include|not required)\b/i
 const NOT_ONLY_PATTERN = /\bnot\s+only\b/i
-const TENTATIVE_PATTERN = /\b(?:maybe|might|consider|possibly|perhaps|potentially|if possible|not sure|not certain|unsure|tbd|to be decided|thinking about|either is fine|probably|i think|up to you)\b/i
+const TENTATIVE_PATTERN = /\b(?:maybe|might|consider|possibly|perhaps|potentially|if possible|not sure|not certain|unsure|tbd|to be decided|thinking about|either is fine|probably|i think|up to you|(?:may|could) (?:want|need|add|like))\b/i
 const CONDITIONAL_PATTERN = /\b(?:if\s+(?!possible\b)\w+|when\s+approved|unless\b|subject\s+to|after\s+approval|upon\s+approval|once\s+approved|pending\s+approval|requires?\s+approval|two days after approval|\d+\s+days?\s+after\s+approval)\b/i
 const LATER_PATTERN = /\b(?:later|after launch|phase\s*(?:2|two)|second phase|next phase|eventually|down the line|future|in the future|post[- ]launch|expand to)\b/i
 const LAUNCH_PATTERN = /\b(?:at launch|for launch|launch with|launch on|launch by|launch\b|now\b|initial release|first release|mvp)\b/i

@@ -166,13 +166,13 @@ export function Review() {
           />
       <div className="surface-panel flex flex-wrap items-center gap-3 px-5 py-3 text-sm">
         <span className="font-semibold">
-          {session.points.filter((x) => x.status === 'confirmed').length} settled · {openDecisions.length} to ask
+          {counts.confirmed} settled · {openDecisions.length} to ask
         </span>
         <progress
           aria-label="Settled details"
           className="scope-progress flex-1 min-w-[140px]"
-          max={session.points.filter((x) => x.status === 'confirmed').length + openDecisions.length || 1}
-          value={session.points.filter((x) => x.status === 'confirmed').length}
+          max={counts.confirmed + openDecisions.length || 1}
+          value={counts.confirmed}
         />
         {unresolvedClauses > 0 && (
           <button

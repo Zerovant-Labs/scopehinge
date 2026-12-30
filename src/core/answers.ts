@@ -55,6 +55,9 @@ const SIMPLE_RULES: Record<string, { label: string; valid: (text: string) => boo
   'booking.behaviour': { label: 'Booking behaviour', valid: (t) => /instant|immediate|automatic|confirm|approv|review|request|hold|pending|waitlist/i.test(t) && !/\b(instant|immediate|automatic)\w*\b.*\bor\b.*\b(approv|review|request)|\b(approv|review|request)\w*\b.*\bor\b.*\b(instant|immediate|automatic)/i.test(t), need: 'whether the time is confirmed at once or needs approval' },
   'booking.pending_slot': { label: 'Pending slot rule', valid: (t) => /block|hold|lock|reserv|first|another|other|queue|waitlist|available/i.test(t), need: 'whether the slot stays available to others' },
 }
+const EVASIVE =
+  /\b(?:ask me|use your (?:own )?(?:judge?ment|discretion)|your (?:call|choice)|you (?:decide|choose|pick)|up to you|whatever (?:you|works)|no idea|(?:don't|don’t|do not) know|get back to you|let you know|will confirm|decide (?:it )?later|not (?:yet )?decided|it depends)\b/i
+const NOT_A_PAGE = /\b(?:me|you|your|i|we|us|it|that|this|please|tomorrow|later|yes|no|sure|ok|okay|fine|thanks|don't|can|will|would|should|is|are)\b/i
 const PAGE_FIELDS = new Set(['web.pages', 'web.remaining_pages'])
 const STRUCTURED = new Set([...Object.keys(SIMPLE_RULES), ...PAGE_FIELDS, 'video.format_assignment'])
 
@@ -92,7 +95,7 @@ function parsePages(text: string, known: string[]): string[] {
   const names: string[] = []
   for (const part of list.split(/,|;|\n|&|\+|\band\b/i)) {
     const name = part.trim().replace(/^(a|an|the)\s+/i, '').replace(/\s+pages?$/i, '')
-    if (!name || name.split(/\s+/).length > 4 || /\bpages?\b|^\d/i.test(name) || name.toLowerCase() in NUMBERS) continue
+    if (!name || name.split(/\s+/).length > 4 || /\bpages?\b|^\d/i.test(name) || name.toLowerCase() in NUMBERS || NOT_A_PAGE.test(name)) continue
     if (seen.has(name.toLowerCase())) continue
     seen.add(name.toLowerCase())
     names.push(name)
@@ -157,6 +160,7 @@ function evaluate(session: Session, request: AnswerRequest, deps: EngineDeps): {
   if (!span) return stop('open', 'Choose an exact excerpt from the answer.')
   const context = preview.structured ? answer : sentenceAt(source.raw, span.start, span.end)
   const followUp = `Can you confirm one precise choice? ${question}`
+  if (EVASIVE.test(context)) return stop('open', 'The answer does not make a choice yet.', followUp)
   if (TENTATIVE.test(context)) return stop('open', 'The answer is tentative or uncertain.', followUp)
   if (CONDITIONAL.test(context)) return stop('open', 'The answer depends on a condition.', followUp)
 
@@ -177,6 +181,7 @@ function evaluate(session: Session, request: AnswerRequest, deps: EngineDeps): {
   let label = preview.structured || destination === 'deliverable' || destination === 'input' || destination === 'exclusion' ? excerpt : `${question} — ${excerpt}`
   if (bare) label = `${question} — ${excerpt}`
   const conflicting = new Set<Point>()
+  let missingPages = 0
 
   const simple = SIMPLE_RULES[decision.field]
   if (simple) {
@@ -193,7 +198,8 @@ function evaluate(session: Session, request: AnswerRequest, deps: EngineDeps): {
     const asked = numberOf(question.match(new RegExp(`other (${NUMBER})`, 'i'))?.[1] ?? null)
     const total = numberOf(countPoint?.quantity ?? null)
     const need = decision.field === 'web.remaining_pages' ? (asked ?? 1) : ceiling ? 1 : (total ?? 1)
-    if (names.length < need) return stop('open', `The answer names ${names.length} of ${need} pages still needed.`, followUp)
+    if (names.length === 0) return stop('open', `The answer names 0 of ${need} pages still needed.`, followUp)
+    if (!ceiling && total !== null) missingPages = Math.max(0, need - names.length)
     const limit = decision.field === 'web.remaining_pages' ? need : total
     if (countPoint && limit !== null && names.length > limit) conflicting.add(countPoint)
     label = `Pages: ${names.join(', ')}`
@@ -278,7 +284,7 @@ function evaluate(session: Session, request: AnswerRequest, deps: EngineDeps): {
   const added: Decision[] = []
   if (decision.field === 'booking.behaviour') {
     const pending = session.decisions.find((d) => d.field === 'booking.pending_slot')
-    const approval = /approv|review|request/i.test(excerpt) && !/instant|immediate|automatic/i.test(excerpt)
+    const approval = /approv|review|request|\bmanual|\b(?:reception|staff|we|team|i)\b.*\bconfirm/i.test(excerpt) && !/instant|immediate|automatic/i.test(excerpt)
     if (!approval && pending?.applicable) toggled.add(pending.id)
     if (approval && !pending) {
       added.push({
@@ -293,6 +299,21 @@ function evaluate(session: Session, request: AnswerRequest, deps: EngineDeps): {
         applicable: true,
       })
     }
+  }
+
+  if (missingPages > 0) {
+    const stated = confirmed.filter((p) => p.quantity === null).flatMap((p) => p.label.match(/\b(Home|About|Contact|Work|Services|Blog|Gallery|Pricing|Portfolio|FAQ)\b/g) ?? [])
+    const all = [...new Set([...stated, ...(label.replace(/^Pages: /, '').split(', '))])]
+    added.push({
+      ...decision,
+      id: deps.createId('dec'),
+      field: 'web.remaining_pages',
+      prompt: `Besides ${all.join(', ')}, what ${missingPages === 1 ? 'is the other page' : `are the other ${missingPages} pages`}?`.slice(0, 300),
+      privateReason: 'The reply named only some of the agreed page count.',
+      sourceOrder: session.decisions.length,
+      responseIds: [],
+      applicable: true,
+    })
   }
 
   const clearedTicks = supersededNow.filter((id) => session.checklistTicks[id])
@@ -346,6 +367,7 @@ function evaluate(session: Session, request: AnswerRequest, deps: EngineDeps): {
     preview.reasons = ['Confirm the destination before applying.']
   } else {
     preview.status = 'ready'
+    if (missingPages > 0) preview.reasons = [`Only part of this is settled. ${missingPages} page${missingPages === 1 ? ' stays' : 's stay'} open as a follow-up question.`]
   }
   return { preview, next }
 }
@@ -360,6 +382,9 @@ export function applyAnswer(session: Session, request: AnswerRequest, token: str
 }
 
 export function reopenAnswer(session: Session, applicationId: string): Session {
+  const target = session.applications?.find((a) => a.id === applicationId)
+  const dependent = session.applications?.find((a) => target?.addedDecisionIds.includes(a.decisionId))
+  if (dependent) return reopenAnswer(reopenAnswer(session, dependent.id), applicationId)
   const app = session.applications?.find((a) => a.id === applicationId)
   if (!app) return session
   return {

@@ -44,7 +44,10 @@ export function selectCounts(session: Session | null): {
 }
 
 export function selectOpenDecisions(session: Session | null): Decision[] {
-  return session ? session.decisions.filter((d) => d.applicable) : []
+  if (!session) return []
+  const omitted = selectOmittedIds(session)
+  const gone = (ids: string[]) => ids.length > 0 && ids.every((id) => omitted.has(id))
+  return session.decisions.filter((d) => d.applicable && !gone(d.pointIds) && !gone(d.affectedTaskIds))
 }
 
 export function selectTopDecision(session: Session | null): Decision | null {

@@ -94,11 +94,12 @@ describe('selecting a fragment', () => {
 describe('R16 apply once and reopen', () => {
   const names = 'Services, Gallery, FAQ and Pricing.'
 
-  it('rejects a partial list, applies an exact one once, and reopens it', () => {
+  it('keeps the unnamed rest of a partial list open, applies an exact one once, and reopens it', () => {
     const base = fact(start('Build a website.'), { quantity: '4', unit: 'pages', label: '4 pages' })
     const asked = ask(base, 'web.pages', 'Which pages or sections should be included at launch?')
     const short = reply(asked.state, asked.decision.id, 'Services and Gallery.')
-    expect(previewAnswer(must(short.state.session), { replyId: short.replyId }, deps).status).toBe('open')
+    const partial = apply(short.state, { replyId: short.replyId })
+    expect(must(partial.session).decisions.find((d) => d.field === 'web.remaining_pages' && d.applicable)?.prompt).toMatch(/other 2 pages/)
 
     const full = reply(asked.state, asked.decision.id, names)
     const before = must(full.state.session)

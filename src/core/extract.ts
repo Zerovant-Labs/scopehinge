@@ -1,4 +1,5 @@
 import { makeSpan, normalizeText, parseNumberToken } from './source.ts'
+import { APPROVAL, INSTANT } from './rules/booking.ts'
 import { findVagueTerms, inspectQualifiers, isPromptInjectionOrGreeting, type ClauseQualifiers } from './qualifiers.ts'
 import type { Clause, DomainKind, EngineDeps, Point, PointKind, Source, Span } from './types.ts'
 
@@ -23,7 +24,9 @@ const PLATFORM = /\b(?:must|has to|have to|needs? to|should)\s+(?:run|work|suppo
 const SITE = /(?<![-\w])(?:landing page|homepage|web ?site|web app|site)\b/i
 
 const FEATURES: Array<{ subject: string; label: string; pattern: RegExp }> = [
-  { subject: 'login', label: 'Login', pattern: /\b(?:log[ -]?in|sign[ -]?in|sign[ -]?up)\b/i },
+  { subject: 'newsletter', label: 'Newsletter subscription', pattern: /\b(?:(?:subscribe to (?:our |the |a )?)?(?:newsletter|mailing[ -]list)(?: (?:sign[ -]?up|subscription))?(?: form)?)\b/i },
+  { subject: 'registration', label: 'Account registration', pattern: /\b(?:(?:account )?registration|register(?: for)?(?: an?)? account|create (?:an )?account)\b|(?<!newsletter |mailing list |mailing-list )\bsign[ -]?up\b/i },
+  { subject: 'login', label: 'Login', pattern: /\b(?:log[ -]?in|sign[ -]?in)\b/i },
   { subject: 'contact_form', label: 'Contact form', pattern: /\bcontact form\b/i },
   { subject: 'gallery', label: 'Gallery', pattern: /\bgaller(?:y|ies)\b/i },
   { subject: 'booking', label: 'Online booking', pattern: /\b(?:online booking|request an appointment|bookings?|appointments?|reservations?)\b/i },
@@ -37,8 +40,14 @@ const FEATURES: Array<{ subject: string; label: string; pattern: RegExp }> = [
   { subject: 'animation', label: 'Animation', pattern: /\b(?:animation|animate)\b/i },
 ]
 
-const LIST_PARENTS = new Set(['contact_form', 'gallery', 'login', 'booking'])
+const LIST_PARENTS = new Set(['contact_form', 'gallery', 'login', 'booking', 'registration', 'newsletter'])
 const PLATFORM_ONLY = /^(?:and\s+|also\s+)?(?:it|this|they|the (?:app|site|tool|script))\b/
+const CAPABILITY =
+  /\b(?!(?:we|they|it|you|this|please|also)\b)([a-z]+s)\s+(?:(?:can|should be able to|need to be able to|must be able to|to)\s+)?(upload|download|view|edit|export|submit|share|search|comment(?: on)?|track|manage|print|message|filter|rate)\s+((?:(?!\s+and\s+[a-z]+s\s)[^,.;!?])+)/gi
+const CAPABILITY_CUE = /\b(?:lets?|allows?|enables?|can|able to)\b/i
+const LAUNCH_PREFERENCE =
+  /^(?:(?:we|i)\s+)?(?:(?:want|would like|need|hope|plan|aim)\s+(?:it\s+)?(?:to\s+)?)?(?:launch|go live)\b(?!\s+(?:a|an|the|our|my|new)\b)/i
+const SEASON = /\b(?:spring|summer|autumn|winter|if possible)\b/i
 const NOT_AN_ITEM = /\b(?:we|i|you|they|it|will|is|are|be|no|not|without|for|by|to|on|at|of|with|in|from|if|when|launch|need|needs)\b|\d|[₹$€£]/i
 
 function listItems(text: string): Array<{ text: string; index: number }> {
@@ -332,7 +341,9 @@ function clauseDrafts(source: Source, clause: Clause, q: ClauseQualifiers, deps:
             ? 'Portfolio website'
             : /\blanding page\b/.test(norm)
               ? 'Landing page'
-              : 'Website build',
+              : /\bweb app\b/.test(norm)
+                ? 'Web app'
+                : 'Website build',
         spans: described ? [phrase(described.index, described[0].length)] : [whole],
         phase: q.phase ?? 'launch',
         subject: 'website',
@@ -343,12 +354,24 @@ function clauseDrafts(source: Source, clause: Clause, q: ClauseQualifiers, deps:
     }
   }
 
+  if (!repair && !proofread && CAPABILITY_CUE.test(norm)) {
+    let previous = ''
+    for (const m of text.matchAll(CAPABILITY)) {
+      const [all, actor = '', verb = '', rawObject = ''] = m
+      if (isNegatedMention(norm, m.index, m.index + all.length)) continue
+      const object = /^(?:them|it)\b/i.test(rawObject) && previous ? previous : rawObject.trim().replace(/^(?:a|an|the|their)\s+/i, '')
+      previous = object
+      const label = `${actor.charAt(0).toUpperCase()}${actor.slice(1).toLowerCase()} ${verb.toLowerCase()} ${object}`
+      addWork({ kind: 'task', label, spans: [phrase(m.index, all.trimEnd().length)], subject: label.toLowerCase().slice(0, 120), reason: 'Stated actor, action and object.' })
+    }
+  }
+
   const mentions = FEATURES.flatMap((feature) => {
     const m = feature.pattern.exec(norm)
     if (!m || names.some((n) => normalizeText(n) === m[0])) return []
     return [{ ...feature, index: m.index, length: m[0].length, negated: isNegatedMention(norm, m.index, m.index + m[0].length) }]
   })
-  const single = mentions.length === 1 && work.length === 0
+  const single = mentions.length === 1 && work.length === 0 && mentions[0]?.subject !== 'newsletter' && mentions[0]?.subject !== 'registration'
   for (const f of mentions) {
     if (repair && !f.negated) continue
     const appointment = f.subject === 'booking' && /\brequest an appointment\b/.test(norm)
@@ -379,7 +402,7 @@ function clauseDrafts(source: Source, clause: Clause, q: ClauseQualifiers, deps:
     }
   }
 
-  if (/\b(?:staff approve|approve each request|slot unavailable|until they decide|multiple visitors can request)\b/.test(norm)) {
+  if ((APPROVAL.test(norm) && !/\brequest an appointment\b/.test(norm)) || INSTANT.test(norm) || /\b(?:slot unavailable|until they decide|multiple visitors can request)\b/.test(norm)) {
     addWork({ kind: 'constraint', label: wholeText, owner: 'shared', phase: q.phase ?? 'launch', subject: 'booking_rule', reason: 'Explicit booking workflow rule.' })
   }
 
@@ -517,7 +540,13 @@ function clauseDrafts(source: Source, clause: Clause, q: ClauseQualifiers, deps:
     addWork({ kind: 'constraint', label: wholeText, owner: 'client', quantity: '1', unit: 'selection', subject: 'selection', reason: 'Client selects one concept before final exports.' })
   }
 
-  const milestoneOnly = (relative || dates.length > 0) && MILESTONE_ONLY.test(norm)
+  const vagueTiming = findVagueTerms(text).some((v) => v.category === 'timing')
+  const season = SEASON.exec(text)
+  const preference = LAUNCH_PREFERENCE.test(norm) && (vagueTiming || season !== null)
+  if (preference && season && !vagueTiming && dates.length === 0) {
+    add({ kind: 'style', label: `Timing preference: "${wholeText}"`, status: 'unclear', owner: 'unknown', modality: 'uncertain', subject: 'timing', reason: 'A preference is not an agreed date.' })
+  }
+  const milestoneOnly = preference || ((relative || dates.length > 0) && MILESTONE_ONLY.test(norm))
   const describesPlatform = platform !== null && PLATFORM_ONLY.test(norm)
   if (work.length === 0 && !background && !milestoneOnly && !describesPlatform) {
     if (q.isExclusion) {
