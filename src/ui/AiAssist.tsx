@@ -42,6 +42,11 @@ export function AiAssist() {
     return () => window.clearInterval(timer)
   }, [cooling])
 
+  const latest = useRef(session)
+  useEffect(() => {
+    latest.current = session
+  }, [session])
+
   if (!session || !source) return null
 
   const count = state.aiInsights.length + state.aiSuggestions.length
@@ -78,6 +83,11 @@ export function AiAssist() {
       dispatch({ type: 'NOTIFY', message: res.error, tone: 'warning' })
       return
     }
+    const now = latest.current
+    if (now?.id !== session.id || now.sourceRevision !== session.sourceRevision || now.editRevision !== session.editRevision) {
+      dispatch({ type: 'NOTIFY', message: 'The review changed while AI was working. Ask again to get current suggestions.', tone: 'warning' })
+      return
+    }
     const known = session.points.flatMap((p) => p.spans.map((s) => s.exact.toLowerCase()))
     const suggestions = res.candidates
       .filter((c) => !known.some((k) => c.exactQuote.toLowerCase().includes(k) || k.includes(c.exactQuote.toLowerCase())))
@@ -105,10 +115,9 @@ export function AiAssist() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1 min-w-0 basis-[300px] grow-[999]">
           <h2 id="ai-assist" className="flex flex-wrap items-center gap-2 text-lg font-semibold">
-            AI suggestions
-            <span className="rounded-full bg-[var(--color-ink)] px-2 py-0.5 text-[11px] font-semibold text-white">Premium</span>
+            AI suggestions (optional)
           </h2>
-          <p className="text-xs">Questions, resolutions and proposal wording. Free for judges while in development.</p>
+          <p className="text-xs">Unverified ideas for questions, resolutions and proposal wording.</p>
           <p className="text-xs" style={muted}>Sends your text to Groq. Remove sensitive details.</p>
         </div>
         <button type="button" className="btn-primary text-sm shadow-lg grow" disabled={busy || !enabled || cooling} onClick={() => void run()}>

@@ -603,3 +603,8 @@ html {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
+
+@media (max-width: 939px) {
+  .review-grid > div:first-child:has(> [aria-labelledby='ai-assist']) { display: contents; }
+  .review-grid [aria-labelledby='ai-assist'] { order: 1; }
+}

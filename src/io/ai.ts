@@ -60,6 +60,9 @@ export async function requestAdditionalDetails(
     if (!parsed.success) {
       return { ok: false, error: 'Suggestion response failed validation. Local review is unchanged.', retryable: false }
     }
+    if (parsed.data.requestId !== input.requestId || parsed.data.revision !== input.revision) {
+      return { ok: false, error: 'The reply did not match this request. Local review is unchanged.', retryable: true }
+    }
     return {
       ok: true,
       requestId: parsed.data.requestId,
