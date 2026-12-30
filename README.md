@@ -9,7 +9,7 @@ Paste a client request. Get an editable brief, a checklist and the questions wor
 ![React 19](https://img.shields.io/badge/React-19-5B35C8?logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-5B35C8?logo=typescript&logoColor=white)
 ![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-FFAC78?logo=cloudflare&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-131_unit_%7C_56_browser-116648)
+![Tests](https://img.shields.io/badge/tests-132_unit_%7C_56_browser-116648)
 
 **[Live application](https://scopehinge.av555v5.workers.dev/)** · **[Round 2 submission PDF](docs/ScopeHinge-Round2.pdf)** · **[Architecture](docs/architecture.md)** · **[Testing evidence](docs/testing.md)** · **[Round 3 roadmap](#round-3-plan-not-shipped)**
 

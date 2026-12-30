@@ -2,16 +2,16 @@
 
 [Docs index](README.md)
 
-Verified on 30 December 2026 from a clean clone of application commit `d379fcf` on macOS 27.3 (arm64), Node 24.24.0, npm 11.19.0, Playwright 1.66.1 with Chromium. All inputs are synthetic.
+Verified on 30 December 2026 from a clean clone of application commit `c702d27` on macOS 27.3 (arm64), Node 24.24.0, npm 11.19.0, Playwright 1.66.1 with Chromium. All inputs are synthetic.
 
 | Gate | Command | Result |
 |---|---|---|
 | Fresh install | `npm ci` | Passed |
 | Types and lint | `npm run typecheck`, `npm run lint` | Passed |
-| Engine, answers, projects and Worker | `npm test` | 131 passed over 12 files |
+| Engine, answers, projects and Worker | `npm test` | 132 passed over 12 files |
 | Production bundle | `npm run build` | Passed. Main chunk 752 kB (244 kB gzip), over Vite's 500 kB warning |
 | Browser end to end | `npm run test:e2e -- --workers=2` | 56 passed, desktop and mobile-emulated Chromium, against a local `wrangler dev` |
-| Deploy dry run | `npx wrangler deploy --dry-run` | Passed. Nothing deployed |
+| Deploy dry run | `npx wrangler deploy --dry-run` | Passed on `d379fcf`; not rerun on `c702d27` |
 | Rust contract | `cargo test` in `contracts/escrow` | 4 passed |
 
 Earlier baseline at `e38631c`: 89 unit and Worker tests, 36 browser cases. Browser cases run in two emulated profiles; they are not two people.
@@ -28,11 +28,14 @@ Earlier baseline at `e38631c`: 89 unit and Worker tests, 36 browser cases. Brows
 | Approve a bakery site with page names, open the guest proposal | No page names or budget | Pages, exclusions and budget mention shown |
 | AI reply for another revision | Accepted | Rejected |
 | "Budget up to ₹25,000 if approved", open the guest proposal | "if approved" dropped | Condition kept |
+| Same request, copy the brief | "if approved" dropped | Condition kept |
 | Filled acceptance criteria, then create a proposal | Also listed as "To be confirmed" | Listed once |
 | Approve a scope with open items | Ready to start: Ready | Open, with the item named |
 | "Make it 6 pages, budget $900" after approval | No amount recorded before | Page count and budget compared |
 
 Tests: `tests/core/` (`integration`, `snapshot`, `changes`, `extraction`, `answers`) and `tests/e2e/`.
+
+Additional scripted browser journeys against the local Worker (not part of the repository) passed 51 review and brief checks and 113 client-link checks, desktop and 390 px emulation.
 
 ## Live site (30 December 2026)
 
@@ -44,7 +47,7 @@ Tests: `tests/core/` (`integration`, `snapshot`, `changes`, `extraction`, `answe
 - First-response-wins is proven by a unit fake and one manual local run with six concurrent submits.
 - Switching projects during a slow request, and print matching the selected draft, are not asserted.
 - Firefox, WebKit, physical devices and screen readers are untested.
-- No live AI call was made on `d379fcf`. One call with synthetic text returned 200 on 29 December 2026.
+- No live AI call was made on `c702d27`. One call with synthetic text returned 200 on 29 December 2026.
 - No independent evaluator, interview or user study.
 
 ## Self-run evaluation (28 December 2026, earlier build)

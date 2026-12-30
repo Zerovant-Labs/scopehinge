@@ -7,7 +7,7 @@
 | Participant | Ayush Verma · Zerovant-Labs · Solo |
 | Source | [Zerovant-Labs/scopehinge](https://github.com/Zerovant-Labs/scopehinge), public |
 | Live website | <https://scopehinge.av555v5.workers.dev>. Served build `e38631c` on 30 December 2026 |
-| Release candidate | Application commit `d379fcf` on local branch `round2-final`, not pushed or deployed |
+| Release candidate | Application commit `c702d27` on local branch `round2-final`, not pushed or deployed |
 | Local app | `npm run dev` |
 | Report | [ScopeHinge-Round2.pdf](ScopeHinge-Round2.pdf), built with `npm run report` |
 

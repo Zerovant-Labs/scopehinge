@@ -7,7 +7,7 @@ const data = (file, type) => `data:${type};base64,${readFileSync(root + file).to
 const font = (family, file, weight) =>
   `@font-face{font-family:'${family}';font-weight:${weight};src:url(${data(`node_modules/${file}`, 'font/woff2')}) format('woff2')}`
 
-const TESTED = 'd379fcf'
+const TESTED = 'c702d27'
 const LIVE = 'https://scopehinge.av555v5.workers.dev/'
 const SOURCE = 'https://github.com/Zerovant-Labs/scopehinge'
 const LIVE_NOTE = `On 30 December 2026 the public site served the earlier build e38631c. The corrections in this report are in commit ${TESTED} and are not live until it is deployed.`
@@ -94,6 +94,7 @@ const pages = [
       ['AI reply for an old revision accepted', 'Rejected'],
       ['Budget lost “if approved” (found in my final check)', 'Condition kept'],
       ['“Ready to start” with open items in the approved scope (same)', 'Blocked with the item named'],
+      ['Copied brief lost “if approved” (same)', 'Condition kept'],
     ])}`],
 
   ['Architecture and technical decisions', `
@@ -134,9 +135,9 @@ const pages = [
     <p>Measured on commit ${TESTED}, 30 December 2026, from a clean clone on macOS 27.3 (arm64), Node 24.24.0, npm 11.19.0, Playwright 1.66.1 with Chromium.</p>
     ${table(['Check', 'Result'], [
       ['npm ci, typecheck, lint, production build', 'Passed'],
-      ['npm test (engine, projects, Worker)', '131 passed'],
+      ['npm test (engine, projects, Worker)', '132 passed'],
       ['Browser tests, desktop and phone emulation, against local Wrangler', '56 passed'],
-      ['wrangler deploy --dry-run', 'Passed'],
+      ['wrangler deploy --dry-run', 'Passed on d379fcf; not rerun on this commit'],
       ['Soroban contract tests', '4 passed'],
       ['Earlier baseline (e38631c)', '89 unit and 36 browser'],
     ])}
