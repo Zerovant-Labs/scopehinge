@@ -33,6 +33,7 @@ function version(versionNumber: number, scope: string[], extra: Partial<Agreemen
       reviewer: '',
       disputeTerms: '',
       paymentMode: 'external',
+      items: [],
     },
     ...extra,
   }
@@ -116,6 +117,14 @@ describe('checkChange', () => {
 
   it('does not treat a request for changes as approval', () => {
     const session = { ...approved, proposalResponses: [agrees('v1'), agrees('v1', 'changes')] }
+    expect(changeBaseline(session).approved).toBeNull()
+  })
+
+  it('does not treat a legacy version without a snapshot as approved', () => {
+    const current = version(1, ['Write 3 blog posts'])
+    const { items: _items, ...terms } = current.terms
+    void _items
+    const session = { ...approved, agreementVersions: [{ ...current, terms }] }
     expect(changeBaseline(session).approved).toBeNull()
   })
 

@@ -96,16 +96,18 @@ export const isLegacyVersion = (version: AgreementVersion) => version.terms.item
 export const isStaleVersion = (session: Session, version: AgreementVersion) =>
   session.points.length > 0 && materialKey(version.terms) !== materialKey(draftTerms(session))
 
+export function approvalOf(session: Session, version: AgreementVersion): 'link' | 'manual' | null {
+  if (isLegacyVersion(version)) return null
+  const last = session.proposalResponses?.filter((r) => r.versionId === version.id).at(-1)
+  if (last) return last.decision === 'agrees' ? 'link' : null
+  return version.status === 'acknowledged_manual' ? 'manual' : null
+}
+
 export function approvedVersion(session: Session): AgreementVersion | null {
   return (
     [...session.agreementVersions]
-      .reverse()
-      .find(
-        (v) =>
-          !isLegacyVersion(v) &&
-          (v.status === 'acknowledged_manual' ||
-            session.proposalResponses?.some((r) => r.versionId === v.id && r.decision === 'agrees')),
-      ) ?? null
+      .sort((a, b) => b.versionNumber - a.versionNumber)
+      .find((v) => approvalOf(session, v)) ?? null
   )
 }
 

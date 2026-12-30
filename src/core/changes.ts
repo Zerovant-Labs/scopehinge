@@ -1,4 +1,5 @@
-import type { AgreementVersion, Session } from './types.ts'
+import { approvalOf, approvedVersion } from './snapshot.ts'
+import type { Session } from './types.ts'
 
 export type ChangeStatus =
   | 'covered'
@@ -139,16 +140,6 @@ function clauses(message: string): Requirement[] {
   return out
 }
 
-function approvedVersion(session: Session): { version: AgreementVersion; how: string } | null {
-  for (const version of [...session.agreementVersions].sort((a, b) => b.versionNumber - a.versionNumber)) {
-    const last = session.proposalResponses?.filter((r) => r.versionId === version.id).at(-1)
-    if (last?.decision === 'changes') continue
-    if (last) return { version, how: 'agreed by link response, identity not verified' }
-    if (version.status === 'acknowledged_manual') return { version, how: 'acknowledgement you recorded manually' }
-  }
-  return null
-}
-
 export function changeBaseline(session: Session): Baseline {
   const found = approvedVersion(session)
   if (!found) {
@@ -163,13 +154,18 @@ export function changeBaseline(session: Session): Baseline {
       requirements: texts.map((t) => ({ ...read(t.text), excluded: t.excluded || read(t.text).excluded })),
     }
   }
-  const { version, how } = found
+  const version = found
+  const how =
+    approvalOf(session, version) === 'manual'
+      ? 'acknowledgement you recorded manually'
+      : 'agreed by link response, identity not verified'
   const terms = version.terms
   const newest = Math.max(...session.agreementVersions.map((v) => v.versionNumber))
   const texts = [
     ...terms.scope,
     ...(version.supportingExcerpts?.map((e) => e.exact) ?? []),
     ...terms.dependencies.map((d) => d.label),
+    ...(terms.items ?? []).filter((i) => ['constraint', 'date', 'later'].includes(i.kind)).map((i) => i.text),
   ]
   const price = terms.priceAmount && `${terms.priceCurrency} ${terms.priceAmount}`.trim()
   return {
