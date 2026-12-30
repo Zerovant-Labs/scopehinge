@@ -118,6 +118,8 @@ For the first browser test run, install Chromium with `npx playwright install ch
 
 ## Deploy
 
+Pushes to `main` run all checks and can deploy automatically; see [release](docs/release.md#automatic-deployment). To deploy by hand:
+
 ```sh
 npx wrangler login
 npx wrangler secret put GROQ_API_KEY

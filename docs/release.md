@@ -9,7 +9,19 @@
 | Live website | _TODO: add live URL_ |
 | Local app | `npm run dev` |
 | Submission deck | [Round 2 draft](ScopeHinge-Round2-Draft.pdf), rebuilt 30 December 2026. Stays a draft until public links are verified |
-| Public app, source and PDF | Not verified. Deployment is manual and left to the owner |
+| Public app, source and PDF | Not verified. Automatic deployment needs the one-time setup below |
+
+## Automatic deployment
+
+`.github/workflows/deploy.yml` runs lint, tests, build and browser tests on every push to `main`, then deploys if the repository variable `DEPLOY_ENABLED` is `true`. One-time setup:
+
+1. `npx wrangler login`
+2. `npx wrangler secret put GROQ_API_KEY` and accept creating the `scopehinge` Worker.
+3. Create a Cloudflare API token from the "Edit Cloudflare Workers" template.
+4. `gh secret set CLOUDFLARE_API_TOKEN` and `gh secret set CLOUDFLARE_ACCOUNT_ID`, pasting each value at the prompt.
+5. `gh variable set DEPLOY_ENABLED --body true`, then `gh workflow run deploy.yml`.
+
+Set `DEPLOY_ENABLED` to `false` to pause deployment.
 
 ## Manual release checklist
 
