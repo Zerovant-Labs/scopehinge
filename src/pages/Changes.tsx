@@ -1,25 +1,35 @@
 import { reveal } from '../ui/reveal.ts'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { changeReply, checkChange } from '../core/changes.ts'
+import { changeBaseline, changeReply, checkChange } from '../core/changes.ts'
 import type { ChangeItem, ChangeStatus } from '../core/changes.ts'
 import { EmptyArt } from '../illustrations/EmptyArt.tsx'
 import { MAX_SOURCE_CHARS } from '../../shared/constants.ts'
 import { useSession } from '../state/commands.ts'
-import { selectFilteredPoints } from '../state/selectors.ts'
 import { CopyButton } from '../ui/CopyButton.tsx'
 
+const red = 'bg-[#fde7ea] text-[#a62637]'
+const amber = 'bg-[#fff0d6] text-[#884007]'
+const violet = 'bg-[#efeaff] text-[#5130a9]'
+
 const LABELS: Record<ChangeStatus, { text: string; className: string }> = {
-  agreed: { text: 'Already agreed', className: 'bg-[#e3f6ec] text-[#116648]' },
-  excluded: { text: 'Was excluded', className: 'bg-[#fde7ea] text-[#a62637]' },
-  new: { text: 'New work', className: 'bg-[#fff0d6] text-[#884007]' },
-  removal: { text: 'Removes or limits', className: 'bg-[#efeaff] text-[#5130a9]' },
+  covered: { text: 'Already agreed', className: 'bg-[#e3f6ec] text-[#116648]' },
+  excluded: { text: 'Was excluded', className: red },
+  new: { text: 'New work', className: amber },
+  increased: { text: 'Increased', className: amber },
+  decreased: { text: 'Decreased', className: violet },
+  rescheduled: { text: 'Rescheduled', className: amber },
+  commercial: { text: 'Money change', className: amber },
+  removal: { text: 'Removal requested', className: violet },
+  activated: { text: 'Later work now asked', className: amber },
+  review: { text: 'Needs review', className: violet },
 }
 
 export function Changes() {
   const { state } = useSession()
   const [message, setMessage] = useState('')
   const [items, setItems] = useState<ChangeItem[] | null>(null)
+  const [edited, setEdited] = useState<string | null>(null)
   const session = state.session
 
   if (!session) {
@@ -35,14 +45,18 @@ export function Changes() {
     )
   }
 
-  const reply = items ? changeReply(items) : ''
+  const baseline = changeBaseline(session)
+  const reply = edited ?? (items ? changeReply(items, baseline) : '')
 
   return (
     <div className="space-y-4">
       <div>
         <h1 className="page-title" tabIndex={-1}>Scope change check</h1>
         <p className="text-sm mt-1" style={{ color: 'var(--color-secondary)' }}>
-          Paste a later client message. See what is already covered, what was excluded and what is new.
+          Paste a later client message. See what differs from the baseline.
+        </p>
+        <p className="text-sm mt-1" role="status">
+          <span className="font-semibold">Compared with: {baseline.name}.</span> {baseline.note}
         </p>
       </div>
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
@@ -50,7 +64,8 @@ export function Changes() {
         className="surface-panel-active p-5 space-y-3"
         onSubmit={(e) => {
           e.preventDefault()
-          setItems(checkChange(message, selectFilteredPoints({ ...session, activeFilter: 'all' })))
+          setItems(checkChange(message, baseline))
+          setEdited(null)
         }}
       >
         <label htmlFor="change-message" className="block text-sm font-semibold">New client message</label>
@@ -63,6 +78,7 @@ export function Changes() {
           onChange={(e) => {
             setMessage(e.target.value)
             setItems(null)
+            setEdited(null)
           }}
           placeholder="Can you also add a blog and online payments?"
         />
@@ -73,22 +89,29 @@ export function Changes() {
         <section ref={reveal} aria-label="Change results" aria-live="polite" className="surface-panel p-5 space-y-3">
           {items.length === 0 && <p className="text-sm">No work request found in that message.</p>}
           <ul className="space-y-2">
-            {items.map((item) => (
-              <li key={`${item.status}-${item.label}-${item.quote}`} className="rounded-xl border p-3 text-sm" style={{ borderColor: 'var(--color-border)' }}>
-                <span className={`inline-block rounded-lg px-2 py-0.5 text-xs font-semibold ${LABELS[item.status].className}`}>{LABELS[item.status].text}</span>
-                <p className="font-semibold mt-1">{item.label}</p>
-                <p className="text-xs" style={{ color: 'var(--color-secondary)' }}>
-                  “{item.quote}”{item.match ? ` · matches “${item.match}”` : ''}
-                </p>
-              </li>
-            ))}
+            {items.map((item) => {
+              const label = LABELS[item.status]
+              return (
+                <li key={`${item.status}-${item.quote}-${item.previous}`} className="rounded-xl border p-3 text-sm break-words" style={{ borderColor: 'var(--color-border)' }}>
+                  <span className={`inline-block rounded-lg px-2 py-0.5 text-xs font-semibold ${label.className}`}>
+                    {item.status === 'covered' && baseline.approved === null ? 'In current draft' : label.text}
+                  </span>
+                  <p className="font-semibold mt-1">New: “{item.quote}”</p>
+                  {item.previous && <p>Before: “{item.previous}”</p>}
+                  <p className="text-xs" style={{ color: 'var(--color-secondary)' }}>{item.note}</p>
+                </li>
+              )
+            })}
           </ul>
-          {reply && (
+          {items.length > 0 && (
             <>
               <p className="text-xs" style={{ color: 'var(--color-secondary)' }}>
-                Matching is by wording, so read each item before sending.
+                Automatic comparison by wording, not a contract review. Check each item against your own records.
               </p>
-              <pre className="whitespace-pre-wrap rounded-xl border p-3 text-sm font-sans" style={{ borderColor: 'var(--color-border)' }}>{reply}</pre>
+              <label className="block text-xs font-semibold">
+                Reply you can edit
+                <textarea className="field-textarea mt-1 text-sm" rows={10} value={reply} onChange={(e) => setEdited(e.target.value)} />
+              </label>
               <CopyButton text={reply} label="Copy reply" variant="primary" />
             </>
           )}
