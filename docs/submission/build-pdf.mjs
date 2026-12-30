@@ -10,7 +10,7 @@ const font = (family, file, weight) =>
 const TESTED = 'c702d27'
 const LIVE = 'https://scopehinge.av555v5.workers.dev/'
 const SOURCE = 'https://github.com/Zerovant-Labs/scopehinge'
-const LIVE_NOTE = `On 30 December 2026 the public site served the earlier build e38631c. The corrections in this report are in commit ${TESTED} and are not live until it is deployed.`
+const LIVE_NOTE = `Deployed on 30 December 2026 by GitHub Actions run 52721045561 (Cloudflare version cd847064). The public site served the application built from commit ${TESTED}.`
 
 const fig = (name, caption, height) =>
   `<figure><img src="${data(`docs/submission/img/${name}.png`, 'image/png')}"${height ? ` style="max-height:${height}"` : ''}><figcaption>${caption}</figcaption></figure>`
@@ -67,19 +67,19 @@ const pages = [
 
   ['Completed feature list', `
     ${table(['Feature', 'Status'], [
-      ['Review with exact quotes, confirmed, unclear, missing and excluded', 'Local and deployed'],
-      ['Original-text coverage and adding a missed detail', 'Local and deployed'],
-      ['Editable brief, builder checklist, copy with fallback, download and print', 'Local and deployed; stale-draft blocking is local only'],
-      ['Guided project creation, save and resume in the browser, private backup', 'Local and deployed'],
-      ['Booking clarification and prioritised client message', 'Local and deployed; approval handling corrected locally'],
-      ['Expiring guest question links, answer preview, apply and reopen', 'Local and deployed; evasive-reply checks local only'],
-      ['Versioned proposal and guest response', 'Local and deployed; full snapshot and approval rules local only'],
-      ['Delivery attempt log', 'Local and deployed'],
-      ['Later-request comparison (advisory)', 'Local and deployed; quantity, money and date rules local only'],
-      ['AI suggestions through Groq', 'Optional; needs a server key'],
+      ['Review with exact quotes, confirmed, unclear, missing and excluded', 'Deployed'],
+      ['Original-text coverage and adding a missed detail', 'Deployed'],
+      ['Editable brief, builder checklist, copy with fallback, download and print', 'Deployed'],
+      ['Guided project creation, save and resume in the browser, private backup', 'Deployed'],
+      ['Booking clarification and prioritised client message', 'Deployed'],
+      ['Expiring guest question links, answer preview, apply and reopen', 'Deployed'],
+      ['Versioned proposal and guest response', 'Deployed'],
+      ['Delivery attempt log', 'Deployed'],
+      ['Later-request comparison (advisory)', 'Deployed'],
+      ['AI suggestions through Groq', 'Deployed, optional'],
       ['Soroban escrow contract on Stellar Testnet', 'Experimental research; not part of any workflow'],
     ])}
-    <p class="note">“Deployed” means present in build e38631c on the public site. “Local” means verified in commit ${TESTED} on my machine. There is no funded escrow, verified client identity or legally binding signature.</p>`],
+    <p class="note">“Deployed” means present on the public site on 30 December 2026, built from commit ${TESTED}. There is no funded escrow, verified client identity or legally binding signature.</p>`],
 
   ['Evidence of correctness', `
     <p>Same fictional steps run on the old build (e38631c) and the tested build. The client answered “Home, Menu and Contact”, approved, then asked for “5 pages and online payments”.</p>
@@ -137,14 +137,17 @@ const pages = [
       ['npm ci, typecheck, lint, production build', 'Passed'],
       ['npm test (engine, projects, Worker)', '132 passed'],
       ['Browser tests, desktop and phone emulation, against local Wrangler', '56 passed'],
-      ['wrangler deploy --dry-run', 'Passed on d379fcf; not rerun on this commit'],
+      ['wrangler deploy --dry-run', 'Passed'],
+      ['GitHub Actions checks and deployment', 'Passed (run 52721045561)'],
+      ['Scripted journeys on the public site, desktop and phone emulation', '50 review and brief checks, 112 client-link checks passed'],
+      ['One live AI request with synthetic text', 'Succeeded'],
       ['Soroban contract tests', '4 passed'],
       ['Earlier baseline (e38631c)', '89 unit and 36 browser'],
     ])}
     <p>Owner and guest were tested in separate browser contexts, including a check that a private marker never appears in guest traffic. All inputs are synthetic. No independent evaluator or user study took part, so I claim no accuracy or time saving.</p>
-    <p><b>Not verified:</b> the tested commit on the public site, Firefox, Safari, physical devices, screen readers, a live AI call on this commit (one earlier call with synthetic text succeeded on 29 December), and Testnet transfers.</p>
+    <p><b>Not verified:</b> Firefox, Safari, physical devices, screen readers, 72-hour expiry in a browser (covered by a Worker test) and Testnet transfers.</p>
     ${card('My contribution', '<p>I am the sole participant. I chose the problem and product scope, wrote direction and priorities, reviewed builds and asked for changes, configured the Cloudflare and GitHub credentials, direct the release and submit the entry.</p>')}
-    ${card('Assistance', '<p>ChatGPT helped with Round 1 research, planning and layout. Gemini helped with planning and interface mockups. OpenAI Codex and Anthropic Claude Code did substantial implementation, interface work, testing, documentation and this report. Claude Code ran the checks above.</p>')}`],
+    ${card('Assistance', '<p>ChatGPT helped with Round 1 research, planning and layout. Gemini helped with planning and interface mockups. OpenAI Codex and Anthropic Claude Code did substantial implementation, interface work, testing, documentation and this report. Claude Code also ran the checks above and carried out the merge and deployment at my direction.</p>')}`],
 
   ['Exactly three Round 3 improvements', `
     <p>Round 1 proposed adaptive follow-ups, answer-derived acceptance checks and change reconciliation. I refine these into three, adding stakeholders and milestone settlement. These are proposals, not shipped features.</p>

@@ -6,8 +6,8 @@
 |---|---|
 | Participant | Ayush Verma · Zerovant-Labs · Solo |
 | Source | [Zerovant-Labs/scopehinge](https://github.com/Zerovant-Labs/scopehinge), public |
-| Live website | <https://scopehinge.av555v5.workers.dev>. Served build `e38631c` on 30 December 2026 |
-| Release candidate | Application commit `c702d27` on local branch `round2-final`, not pushed or deployed |
+| Live website | <https://scopehinge.av555v5.workers.dev>, deployed 30 December 2026, Cloudflare version `cd847064` |
+| Release | Application commit `c702d27`, deployed from `main` at `e6cc95f` by [run 52721045561](https://github.com/Zerovant-Labs/scopehinge/actions/runs/52721045561) |
 | Local app | `npm run dev` |
 | Report | [ScopeHinge-Round2.pdf](ScopeHinge-Round2.pdf), built with `npm run report` |
 
@@ -25,16 +25,13 @@ Set `DEPLOY_ENABLED` to `false` to pause deployment.
 
 ## Manual release checklist
 
-1. Check out `round2-final` with a clean tree.
-2. Run `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, `npm run test:e2e -- --workers=2`.
-3. Run `npx wrangler deploy --dry-run`. Expect `ROOMS`, `ROOM_LIMITER`, `AI_LIMITER` and `ASSETS`.
-4. Publish: merge `round2-final` into `main` and push. **This deploys automatically.**
-5. The Groq key is a Worker secret (`npx wrangler secret put GROQ_API_KEY`). Never commit it. One successful AI request per IP every 15 minutes (off on localhost), so set a spend limit in Groq.
-6. In a private window on two devices: paste a request, create a client link, answer it, apply the answer, send a proposal.
-7. Close a link and confirm the client page stops working.
-8. Open the source and the PDF while signed out.
-9. Submit the form once, using [round2-submission.md](round2-submission.md).
-10. Rollback: `npx wrangler rollback`. Keep the `QuestionRoom` class and migration history.
+1. On a clean tree run `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, `npm run test:e2e`.
+2. Run `npx wrangler deploy --dry-run`. Expect `ROOMS`, `ROOM_LIMITER`, `AI_LIMITER` and `ASSETS`.
+3. Push `main`. **This deploys automatically.**
+4. The Groq key is a Worker secret (`npx wrangler secret put GROQ_API_KEY`). Never commit it. One successful AI request per IP every 15 minutes (off on localhost), so set a spend limit in Groq.
+5. Check the client-link flow on the live site, then close the test links.
+6. Submit the form once, using [round2-submission.md](round2-submission.md).
+7. Rollback: `npx wrangler rollback`. Keep the `QuestionRoom` class and migration history.
 
 ## Round 3 commitments
 

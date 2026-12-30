@@ -11,7 +11,7 @@ Verified on 30 December 2026 from a clean clone of application commit `c702d27` 
 | Engine, answers, projects and Worker | `npm test` | 132 passed over 12 files |
 | Production bundle | `npm run build` | Passed. Main chunk 752 kB (244 kB gzip), over Vite's 500 kB warning |
 | Browser end to end | `npm run test:e2e -- --workers=2` | 56 passed, desktop and mobile-emulated Chromium, against a local `wrangler dev` |
-| Deploy dry run | `npx wrangler deploy --dry-run` | Passed on `d379fcf`; not rerun on `c702d27` |
+| Deploy dry run | `npx wrangler deploy --dry-run` | Passed. Nothing deployed by this command |
 | Rust contract | `cargo test` in `contracts/escrow` | 4 passed |
 
 Earlier baseline at `e38631c`: 89 unit and Worker tests, 36 browser cases. Browser cases run in two emulated profiles; they are not two people.
@@ -35,11 +35,16 @@ Earlier baseline at `e38631c`: 89 unit and Worker tests, 36 browser cases. Brows
 
 Tests: `tests/core/` (`integration`, `snapshot`, `changes`, `extraction`, `answers`) and `tests/e2e/`.
 
-Additional scripted browser journeys against the local Worker (not part of the repository) passed 51 review and brief checks and 113 client-link checks, desktop and 390 px emulation.
-
 ## Live site (30 December 2026)
 
-<https://scopehinge.av555v5.workers.dev> served build `e38631c`. None of the fixes above are live until the release candidate is deployed.
+Commit `e6cc95f` (application code `c702d27`) deployed through [GitHub Actions run 52721045561](https://github.com/Zerovant-Labs/scopehinge/actions/runs/52721045561), Cloudflare version `cd847064`. The site served bundle `index-DQvXaVCa.js`, the same name as the tested local build.
+
+Against <https://scopehinge.av555v5.workers.dev> with fictional data, desktop and 390 px emulation:
+
+- 50 review and brief checks and 112 client-link checks passed (scripted journeys, not part of the repository). Created links were closed.
+- `/`, `/review`, `/brief`, `/privacy` and `/api/capabilities` returned 200; an unknown `/api` path returned JSON 404.
+- One AI request with synthetic text returned 200 with suggestions.
+- One script check first failed because it did not wait for a lazy-loaded page. The wait was fixed and the run repeated.
 
 ## Not covered
 
@@ -47,7 +52,7 @@ Additional scripted browser journeys against the local Worker (not part of the r
 - First-response-wins is proven by a unit fake and one manual local run with six concurrent submits.
 - Switching projects during a slow request, and print matching the selected draft, are not asserted.
 - Firefox, WebKit, physical devices and screen readers are untested.
-- No live AI call was made on `c702d27`. One call with synthetic text returned 200 on 29 December 2026.
+- 72-hour link expiry is covered by a Worker test, not run in a browser.
 - No independent evaluator, interview or user study.
 
 ## Self-run evaluation (28 December 2026, earlier build)

@@ -12,7 +12,9 @@
 
 ## Updated PDF
 
-`docs/ScopeHinge-Round2.pdf`. After `round2-final` is merged: <https://github.com/Zerovant-Labs/scopehinge/blob/main/docs/ScopeHinge-Round2.pdf>
+<https://github.com/Zerovant-Labs/scopehinge/blob/main/docs/ScopeHinge-Round2.pdf>
+
+Direct download: <https://github.com/Zerovant-Labs/scopehinge/raw/main/docs/ScopeHinge-Round2.pdf>
 
 ## Completed features
 
@@ -44,7 +46,7 @@ Delivered the planned local review, labels, quotes, exclusions, questions and co
 
 ## Testing and feedback
 
-132 unit and Worker tests, 56 browser cases (desktop and mobile emulation) and 4 contract tests passed on commit `c702d27`, 30 December 2026. No independent user testing was available.
+132 unit and Worker tests, 56 browser cases (desktop and mobile emulation) and 4 contract tests passed on commit `c702d27`, 30 December 2026. On the public site 50 review checks and 112 client-link checks passed. No independent user testing was available.
 
 ## Contribution statement
 
