@@ -86,6 +86,8 @@ GROQ_API_KEY=your_key_here
 AI_ENABLED=true
 ```
 
+Skip this step to run without AI: Wrangler prints a `Missing required secrets: GROQ_API_KEY` warning, the app starts and every other feature works.
+
 ### 3. Run
 
 ```sh
